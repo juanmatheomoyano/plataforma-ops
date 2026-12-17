@@ -16,18 +16,19 @@ function formatFecha(isoStr) {
   if (!isoStr) return "—"
   return new Date(isoStr).toLocaleString("es-AR", {
     day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     timeZone: "America/Argentina/Buenos_Aires",
   })
 }
 
+// h23 es obligatorio: en es-AR el default es de 12 h y 23:59 se guardaría como 11:59
 function toArtLocal(isoStr) {
   if (!isoStr) return { date: "", time: "00:00" }
   const d = new Date(isoStr)
   const art = new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
     year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(d)
   const get = (t) => art.find((p) => p.type === t)?.value ?? ""
   return {
@@ -74,7 +75,7 @@ function EditModal({ evento, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl space-y-5">
+      <div className="w-full max-w-lg max-h-[95vh] overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground">Editar evento</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
@@ -115,14 +116,14 @@ function EditModal({ evento, onSave, onClose }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4">
           <div className="space-y-1.5">
             <Label className="text-foreground text-sm">Inicio (ART)</Label>
             <div className="flex gap-2">
               <Input type="date" value={form.fecha_ini_date} onChange={(e) => set("fecha_ini_date", e.target.value)}
                 className="border-border bg-background text-foreground flex-1" />
               <Input type="time" value={form.fecha_ini_time} onChange={(e) => set("fecha_ini_time", e.target.value)}
-                className="border-border bg-background text-foreground w-24" />
+                className="border-border bg-background text-foreground w-36 shrink-0" />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -131,7 +132,7 @@ function EditModal({ evento, onSave, onClose }) {
               <Input type="date" value={form.fecha_fin_date} onChange={(e) => set("fecha_fin_date", e.target.value)}
                 className="border-border bg-background text-foreground flex-1" />
               <Input type="time" value={form.fecha_fin_time} onChange={(e) => set("fecha_fin_time", e.target.value)}
-                className="border-border bg-background text-foreground w-24" />
+                className="border-border bg-background text-foreground w-36 shrink-0" />
             </div>
           </div>
         </div>

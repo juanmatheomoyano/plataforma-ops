@@ -106,7 +106,7 @@ export function CrearEventoPanel({ onCreado }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4">
         <div className="space-y-1.5">
           <Label className="text-foreground text-sm">Inicio del evento (ART)</Label>
           <div className="flex gap-2">
@@ -120,7 +120,7 @@ export function CrearEventoPanel({ onCreado }) {
               type="time"
               value={form.fecha_ini_time}
               onChange={(e) => set("fecha_ini_time", e.target.value)}
-              className="border-border bg-background text-foreground w-28"
+              className="border-border bg-background text-foreground w-36 shrink-0"
             />
           </div>
         </div>
@@ -137,7 +137,7 @@ export function CrearEventoPanel({ onCreado }) {
               type="time"
               value={form.fecha_fin_time}
               onChange={(e) => set("fecha_fin_time", e.target.value)}
-              className="border-border bg-background text-foreground w-28"
+              className="border-border bg-background text-foreground w-36 shrink-0"
             />
           </div>
         </div>
