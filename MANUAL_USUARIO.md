@@ -126,8 +126,8 @@ Cada usuario tiene un rol que determina qué puede ver y hacer dentro de la apli
 | Rol | Descripción |
 |---|---|
 | **Admin** | Acceso total. Puede hacer todo: gestionar usuarios, sellers, eventos, y ejecutar operaciones reales en VTEX |
-| **Supervisor** | Ve todo lo que ve el admin, puede gestionar sellers y eventos, pero **no puede ejecutar operaciones reales de escritura en VTEX** (solo lectura y simulación) |
-| **Analista** | Puede ver y editar sellers. Ejecuta operaciones de lectura en VTEX. No puede ejecutar Crear/Actualizar/Eliminar reglas reales |
+| **Supervisor** | Ve todo lo que ve el admin menos Auditoría, puede gestionar sellers y eventos, pero **no puede ejecutar operaciones reales de escritura en VTEX** (solo lectura y simulación) |
+| **Analista** | Puede ver y editar sellers y usar Payway. Ejecuta operaciones de lectura en VTEX. No puede ejecutar Crear/Actualizar/Eliminar reglas reales |
 | **Viewer** | Solo lectura. Ve el dashboard y el módulo CRUD (solo lectura), sin poder modificar nada |
 
 > Si creés que tu rol no refleja lo que necesitás para trabajar, contactá al administrador.
@@ -246,7 +246,7 @@ Seleccioná la operación:
 
 Al seleccionar la operación **Leer**, aparece un panel de validación con dos tipos de chips:
 
-**Grupos de cuotas:** chips que representan los grupos de cuotas configurados (1 pago, 6 cuotas, 9 cuotas, etc.). Seleccioná los que querés ver en el resultado — así el Dashboard solo muestra las columnas que te interesan.
+**Grupos de cuotas:** chips que representan los grupos de cuotas configurados (1 pago y 6 cuotas). Para controlar cuotas más altas, usá un evento. Seleccioná los que querés ver en el resultado — así el Dashboard solo muestra las columnas que te interesan.
 
 **Eventos:** chips que muestran los eventos vigentes o próximos (ej: Hot Sale). Al seleccionar uno, la operación valida si cada seller tiene las reglas correctas para ese evento.
 
@@ -286,12 +286,14 @@ Una tabla por seller que muestra:
 - Resumen de tarjetas activas/inactivas
 - El estado de cada grupo de cuotas seleccionado: **Ok**, **A corregir** o **No configurado**
 - El resultado de validación de eventos (si seleccionaste alguno)
-- Una columna de **Motivos** con el detalle de por qué algo está mal
+- Al desplegar una fila, los **Motivos generales** y los **Motivos eventos** con el detalle de por qué algo está mal
 
 Los estados tienen colores:
 - 🟢 **Verde** — Ok (todo bien)
-- 🔴 **Rojo** — A corregir (hay algo mal)
-- ⚫ **Gris** — No configurado (no tiene reglas para ese grupo)
+- 🔴 **Rojo** — A corregir (hay algo mal, o la regla está programada y todavía no empezó)
+- ⚫ **Gris** — No configurado (no tiene reglas para ese grupo, o están deshabilitadas o vencidas)
+
+El filtro **"Más de 6 cuotas activas"** muestra los sellers que hoy ofrecen más de 6 cuotas, para controlar si corresponde a un evento.
 
 #### Vista Detalle
 
@@ -347,6 +349,8 @@ Hacé clic en **"Crear evento"** y va a aparecer en la pestaña Administrar.
 ### Cómo usar los eventos en el CRUD
 
 Una vez creado el evento, cuando ejecutás un **Leer** en el módulo CRUD Medios de Pago, el evento aparece como un chip seleccionable. Al activarlo, la operación valida si cada seller tiene las reglas necesarias para ese evento.
+
+Si dos eventos se superponen (ej: Black Friday y su extensión), cada regla se evalúa solo contra el evento al que pertenece. Las fechas y horas tienen que coincidir exacto: una regla que empieza 00:01 en vez de 00:00 queda "A corregir".
 
 ---
 

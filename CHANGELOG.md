@@ -5,6 +5,34 @@ Formato: [versión] — fecha — descripción
 
 ---
 
+## [2.3.0] — Sin publicar — Acuerdos de la mesa de cuotas, sesiones, roles y linters
+
+### CRUD Medios de Pago — Validación
+- Los grupos fijos pasan a ser solo **1 pago** y **6 cuotas**. Las cuotas de 9 a 24 se validan con un evento
+- Tres estados: **Ok**, **A corregir** y **No configurado**. Las reglas deshabilitadas o vencidas no cuentan; las programadas a futuro quedan "A corregir" con su fecha de inicio
+- La vigencia se calcula con fecha y hora argentina. Antes usaba el día en UTC y después de las 21 h daba mal el estado y el máximo de cuotas
+- Nuevo filtro en pantalla: **Más de 6 cuotas activas**
+- Excel: los números se exportan como números, y "Motivo" se divide en "Motivos generales" y "Motivos eventos"
+
+### Eventos
+- Eventos superpuestos (ej: Black Friday y su extensión): las reglas de uno ya no generan errores en el otro. El seller que no configuró un evento queda "No configurado"
+- Conector, firmas y niveles se evalúan solo sobre las reglas del evento
+- **Fix:** "Editar evento" cargaba la hora en formato de 12 h. Al guardar, 00:00 pasaba a 12:00 y 23:59 a 11:59
+- Fix: los campos de fecha y hora ya no se superponen al crear o editar
+
+### Sesiones y roles
+- Un refresh token ya no sirve para llamar a la API. Las sesiones abiertas se renuevan solas
+- Cerrar sesión y resetear la contraseña de un usuario ahora revocan el refresh token
+- Fix: con la contraseña incorrecta, el login recargaba la pantalla sin mostrar el error
+- El frontend muestra lo mismo que el backend autoriza: el supervisor deja de ver Auditoría y el analista ve Payway
+- Cambiar el rol de un usuario actualiza también sus roles v2
+
+### Técnico
+- Ruff y ESLint corren en CI. Matriz de permisos ampliada a eventos, dashboard, payway, auditoría y escritura CRUD
+- Fix: si falla el resumen del dashboard, se muestra el dashboard básico en vez de una pantalla en blanco
+
+---
+
 ## [2.2.3] — 2026-11-27 — Fix: filtro A+B para date-check de eventos
 
 ### Validación de eventos — Fix

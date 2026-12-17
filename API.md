@@ -86,7 +86,7 @@ Auth requerida. Devuelve el usuario del token.
 
 ### `POST /api/auth/refresh`
 
-**Público** (no requiere access token, sí refresh). Rota el access token.
+**Público** (no requiere access token, sí refresh). Emite un access token nuevo. No acepta un access token en lugar del refresh.
 
 **Request:** `{ "refresh_token": "..." }`
 
@@ -96,7 +96,7 @@ Auth requerida. Devuelve el usuario del token.
 
 ### `POST /api/auth/logout`
 
-Auth requerida. Revoca el refresh token.
+Revoca el **refresh token** enviado (no el access token).
 
 **Request:** `{ "refresh_token": "..." }`
 **Response:** `204 No Content`.
@@ -488,7 +488,7 @@ Cualquier rol autenticado. Cambia el propio password.
 ```json
 {
   "scope": { "seller_ids": [...] },
-  "grupos_seleccionados": ["Tarjetas en 6 cuotas", "Tarjetas en 12 cuotas"],
+  "grupos_seleccionados": ["Tarjetas en 1 pago", "Tarjetas en 6 cuotas"],
   "evento_resultados": [{ "nombre": "Hot Sale", "result_map": { "seller1": "Ok" } }]
 }
 ```
@@ -527,7 +527,7 @@ Cualquier rol autenticado. Cambia el propio password.
     {
       "seller_id": "comerciosa",
       "seller_name": "Comercio SA",
-      "estado_general": "Ok (vigente)",
+      "estado_general": "Ok",
       "motivos": [],
       "total_rules_evento": 6
     }

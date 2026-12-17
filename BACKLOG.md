@@ -922,3 +922,49 @@ Los analistas necesitan poder identificar y corregir reglas con configuración i
 - [x] En Actualizar: checkbox "Corregir emisor → Banco Provincia" → `issuer = {"name": "banco de la provincia de buenos aires"}`
 - [x] Compatible con dry run y async (sin cambios en flujo de ejecución)
 - [x] Badge "activos" en el colapsable de filtros refleja los nuevos filtros
+
+---
+
+## Épica: Profesionalización
+
+### HU-61 `[propuesta]`
+**Como** admin, **quiero** que un scope vacío no signifique "todos los sellers", **para** no ejecutar una operación real sobre todos por error.
+
+- Prioridad: 🔴 Crítica · Tamaño: S · Estado: 📋 Backlog
+
+**Notas:** Con "Seller específico" o "Lista de sellers" y nadie elegido, se envía `seller_ids: []`, que el backend interpreta como todos. `ScopeSelector.jsx`.
+
+### HU-62 `[propuesta]`
+**Como** admin, **quiero** que la contraseña inicial de usuarios importados no tenga un valor por defecto en el código, **para** que nadie pueda adivinarla.
+
+- Prioridad: 🟡 Alta · Tamaño: S · Estado: 📋 Backlog
+
+**Notas:** `DEFAULT_INITIAL_PASSWORD` en `users/service.py`.
+
+### HU-63 `[propuesta]`
+**Como** dev, **quiero** dividir `crud_medios/service.py` y unificar la ejecución sync y async, **para** cambiar una regla en un solo lugar.
+
+- Prioridad: 🟢 Media · Tamaño: L · Estado: 📋 Backlog
+
+**Notas:** Más de 1.700 líneas con lógica repetida.
+
+### HU-64 `[propuesta]`
+**Como** usuario, **quiero** que validar un evento desde el CRUD respete los sellers de su scope, **para** no ver sellers que no participan.
+
+- Prioridad: 🟢 Media · Tamaño: S · Estado: 📋 Backlog
+
+**Notas:** `scope_seller_ids` se guarda pero la validación no lo usa.
+
+### HU-65 `[propuesta]`
+**Como** admin, **quiero** que el límite de intentos de login use la IP real, **para** que no afecte a todos a la vez.
+
+- Prioridad: 🟢 Media · Tamaño: S · Estado: 📋 Backlog
+
+**Notas:** Detrás del proxy de Railway, verificar qué IP recibe `slowapi`.
+
+### HU-66 `[propuesta]`
+**Como** dev, **quiero** quitar archivos y dependencias sin uso, **para** simplificar el mantenimiento.
+
+- Prioridad: ⚪ Baja · Tamaño: S · Estado: 📋 Backlog
+
+**Notas:** Ej.: `ValidacionEventosPage.jsx` no tiene ruta.
