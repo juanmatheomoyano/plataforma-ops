@@ -1,44 +1,47 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { ChevronDown, ChevronUp, Loader2 } from "lucide-react"
+import { TODOS_GRUPOS } from "./ReadValidacionConfig"
 
-const GRUPOS = [
-  "Tarjetas en 1 pago",
-  "Tarjetas en 6 cuotas",
-  "Tarjetas en 9 cuotas",
-  "Tarjetas en 12 cuotas",
-  "Tarjetas en 18 cuotas",
-  "Tarjetas en 24 cuotas",
-]
+const GRUPOS = TODOS_GRUPOS.map((g) => g.key)
+
+// Las cuotas permanentes llegan hasta 6; más que eso debería responder a un evento.
+const MAX_CUOTAS_PERMANENTES = 6
 
 const ESTADO_CELL = {
   "Ok (vigente)":    { td: "bg-emerald-50 dark:bg-emerald-900/50", text: "text-emerald-700 dark:text-emerald-300", label: "Ok" },
-  "Ok (programado)": { td: "bg-blue-50 dark:bg-blue-900/50",       text: "text-blue-700 dark:text-blue-300",       label: "Prog." },
-  "Ok (inactiva)":   { td: "bg-muted/40 dark:bg-slate-700/40",     text: "text-muted-foreground dark:text-slate-400", label: "Inact." },
   "A corregir":      { td: "bg-red-50 dark:bg-red-900/50",         text: "text-red-700 dark:text-red-300",         label: "✗" },
   "No configurado":  { td: "",                                      text: "text-muted-foreground/60",               label: "—" },
 }
 
 const FILTER_CHIP = {
-  "Ok (vigente)":    { active: "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-700", dot: "bg-emerald-500 dark:bg-emerald-400" },
-  "Ok (programado)": { active: "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-900/60 dark:text-blue-300 dark:border-blue-700",                   dot: "bg-blue-500 dark:bg-blue-400" },
-  "Ok (inactiva)":   { active: "bg-muted text-muted-foreground border-border",                                                                            dot: "bg-muted-foreground" },
+  "Ok (vigente)":    { label: "Ok", active: "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-700", dot: "bg-emerald-500 dark:bg-emerald-400" },
   "A corregir":      { active: "bg-red-50 text-red-700 border-red-300 dark:bg-red-900/60 dark:text-red-300 dark:border-red-700",                         dot: "bg-red-500 dark:bg-red-400" },
   "No configurado":  { active: "bg-muted text-muted-foreground border-border",                                                                            dot: "bg-muted-foreground" },
 }
 
 
-function MotivosRow({ motivos, colSpan }) {
-  if (!motivos || motivos.length === 0) return null
+function MotivosList({ titulo, motivos }) {
+  if (motivos.length === 0) return null
+  return (
+    <div>
+      <p className="text-xs font-semibold text-red-700 dark:text-red-300">{titulo}</p>
+      <ul className="space-y-0.5">
+        {motivos.map((m, i) => (
+          <li key={i} className="text-xs text-red-600 dark:text-red-300/80">
+            <span className="text-red-500 mr-1">•</span>{m}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function MotivosRow({ generales, eventos, colSpan }) {
   return (
     <tr className="border-b border-border/30 bg-red-50 dark:bg-red-950/20">
-      <td colSpan={colSpan} className="px-4 py-2">
-        <ul className="space-y-0.5">
-          {motivos.map((m, i) => (
-            <li key={i} className="text-xs text-red-600 dark:text-red-300/80">
-              <span className="text-red-500 mr-1">•</span>{m}
-            </li>
-          ))}
-        </ul>
+      <td colSpan={colSpan} className="px-4 py-2 space-y-2">
+        <MotivosList titulo="Motivos generales" motivos={generales} />
+        <MotivosList titulo="Motivos eventos" motivos={eventos} />
       </td>
     </tr>
   )
@@ -54,6 +57,7 @@ const EVENTO_CELL = {
 export function DashboardTable({ dashboard, grupos = GRUPOS, eventoColumns = [], loadingEventos = false }) {
   const [expandedSeller, setExpandedSeller] = useState(null)
   const [filterEstado, setFilterEstado] = useState("")
+  const [soloMaxCuotas, setSoloMaxCuotas] = useState(false)
 
   if (!dashboard || dashboard.length === 0) {
     return (
@@ -61,7 +65,7 @@ export function DashboardTable({ dashboard, grupos = GRUPOS, eventoColumns = [],
     )
   }
 
-  const stats = { "Ok (vigente)": 0, "Ok (programado)": 0, "Ok (inactiva)": 0, "A corregir": 0, "No configurado": 0 }
+  const stats = { "Ok (vigente)": 0, "A corregir": 0, "No configurado": 0 }
   for (const d of dashboard) {
     for (const g of grupos) {
       const estado = d.grupos?.[g]?.estado || "No configurado"
@@ -69,18 +73,21 @@ export function DashboardTable({ dashboard, grupos = GRUPOS, eventoColumns = [],
     }
   }
 
-  const filtered = filterEstado
-    ? dashboard.filter((d) =>
-        grupos.some((g) => (d.grupos?.[g]?.estado || "No configurado") === filterEstado)
-      )
-    : dashboard
+  const superaMaximo = (d) => d.max_cuotas_activas > MAX_CUOTAS_PERMANENTES
+  const totalSuperaMaximo = dashboard.filter(superaMaximo).length
 
-  const allMotivos = (d) => [
-    ...grupos.flatMap((g) => d.grupos?.[g]?.motivos || []),
-    ...eventoColumns.flatMap(({ evento, motivosMap = {} }) =>
-      (motivosMap[d.seller_id] || []).map((m) => `${evento.nombre}: ${m}`)
-    ),
-  ]
+  const filtered = dashboard.filter((d) =>
+    (!filterEstado || grupos.some((g) => (d.grupos?.[g]?.estado || "No configurado") === filterEstado)) &&
+    (!soloMaxCuotas || superaMaximo(d))
+  )
+
+  const motivosGenerales = (d) => grupos.flatMap((g) => d.grupos?.[g]?.motivos || [])
+  const motivosEventos = (d) => eventoColumns.flatMap(({ evento, motivosMap = {} }) =>
+    (motivosMap[d.seller_id] || []).map((m) => `${evento.nombre}: ${m}`)
+  )
+
+  // Seller + Total + Activas + Max cuotas + desplegar
+  const colSpan = grupos.length + 5 + eventoColumns.length + (loadingEventos ? 1 : 0)
 
   return (
     <div className="space-y-3">
@@ -99,13 +106,26 @@ export function DashboardTable({ dashboard, grupos = GRUPOS, eventoColumns = [],
               ].join(" ")}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-              {estado} <span className="opacity-70">({count})</span>
+              {style.label ?? estado} <span className="opacity-70">({count})</span>
             </button>
           )
         })}
-        {filterEstado && (
+        <button
+          onClick={() => setSoloMaxCuotas((v) => !v)}
+          aria-pressed={soloMaxCuotas}
+          className={[
+            "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+            soloMaxCuotas
+              ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/60 dark:text-amber-300 dark:border-amber-700"
+              : "border-border bg-muted/60 text-muted-foreground hover:bg-accent",
+          ].join(" ")}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+          Más de {MAX_CUOTAS_PERMANENTES} cuotas activas <span className="opacity-70">({totalSuperaMaximo})</span>
+        </button>
+        {(filterEstado || soloMaxCuotas) && (
           <button
-            onClick={() => setFilterEstado("")}
+            onClick={() => { setFilterEstado(""); setSoloMaxCuotas(false) }}
             className="text-xs text-muted-foreground hover:text-foreground underline"
           >
             Limpiar
@@ -150,13 +170,13 @@ export function DashboardTable({ dashboard, grupos = GRUPOS, eventoColumns = [],
           </thead>
           <tbody>
             {filtered.map((d) => {
-              const motivos = allMotivos(d)
-              const hasMotivos = motivos.length > 0
+              const generales = motivosGenerales(d)
+              const eventos = motivosEventos(d)
+              const hasMotivos = generales.length + eventos.length > 0
               const isExpanded = expandedSeller === d.seller_id
               return (
-                <>
+                <Fragment key={d.seller_id}>
                   <tr
-                    key={d.seller_id}
                     className="border-b border-border/40 transition-colors hover:brightness-[0.97] dark:hover:brightness-110"
                   >
                     <td className="px-3 py-2.5">
@@ -206,14 +226,14 @@ export function DashboardTable({ dashboard, grupos = GRUPOS, eventoColumns = [],
                     </td>
                   </tr>
                   {isExpanded && hasMotivos && (
-                    <MotivosRow motivos={motivos} colSpan={GRUPOS.length + 5 + eventoColumns.length + (loadingEventos ? 1 : 0)} />
+                    <MotivosRow generales={generales} eventos={eventos} colSpan={colSpan} />
                   )}
-                </>
+                </Fragment>
               )
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={GRUPOS.length + 5 + eventoColumns.length} className="py-10 text-center text-sm text-muted-foreground">
+                <td colSpan={colSpan} className="py-10 text-center text-sm text-muted-foreground">
                   Sin resultados para el filtro seleccionado
                 </td>
               </tr>

@@ -4,10 +4,6 @@ import client from "@/core/api/client"
 export const TODOS_GRUPOS = [
   { key: "Tarjetas en 1 pago",    label: "1 pago" },
   { key: "Tarjetas en 6 cuotas",  label: "6 cuotas" },
-  { key: "Tarjetas en 9 cuotas",  label: "9 cuotas" },
-  { key: "Tarjetas en 12 cuotas", label: "12 cuotas" },
-  { key: "Tarjetas en 18 cuotas", label: "18 cuotas" },
-  { key: "Tarjetas en 24 cuotas", label: "24 cuotas" },
 ]
 
 export function ReadValidacionConfig({ selectedGrupos, onGruposChange, selectedEventos, onEventosChange }) {
