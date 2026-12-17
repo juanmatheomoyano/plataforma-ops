@@ -5,8 +5,6 @@ from datetime import datetime, timezone
 
 import httpx
 import openpyxl
-
-logger = logging.getLogger(__name__)
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -18,6 +16,8 @@ from app.core.security import decrypt, encrypt
 from . import marketplace_client
 from .models import EstadoKeys, Seller
 from .schemas import ImportError, SellerCreate, SellerImportResult, SellerImportUpdateResult, SellerUpdate
+
+logger = logging.getLogger(__name__)
 
 # Excel column → model field mapping (lower-stripped keys for fuzzy match)
 _COL_MAP = {
@@ -446,6 +446,7 @@ async def export_sellers_encrypted_zip(db: AsyncSession) -> tuple[bytes, str]:
     en el servidor y solo se muestra una vez al usuario.
     """
     import secrets
+
     import pyzipper
 
     sellers = await get_all_sellers(db, limit=10000)

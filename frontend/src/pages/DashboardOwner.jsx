@@ -14,7 +14,6 @@ import {
 } from "recharts"
 import {
   Activity,
-  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   ShoppingCart,

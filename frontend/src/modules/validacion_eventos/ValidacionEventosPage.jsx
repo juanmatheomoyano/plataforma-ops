@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import client from "@/core/api/client"
 import { ScopeSelector } from "@/modules/crud_medios/components/ScopeSelector"
-import { EventoConfigPanel, CUOTA_PRESETS } from "./components/EventoConfigPanel"
+import { EventoConfigPanel } from "./components/EventoConfigPanel"
+import { CUOTA_PRESETS } from "./constants"
 import { EventoResultsTable } from "./components/EventoResultsTable"
 
 const EMPTY_EVENTO = {

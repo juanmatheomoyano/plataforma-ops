@@ -24,7 +24,7 @@ from app.core.dependencies import require_role
 from app.modules.auth.models import User
 
 from .excel_io import InvalidPaywayKeysFile, read_payway_keys
-from .jobs import Job, store
+from .jobs import store
 from .sac_client import SAC_ESTADO_IDS
 from .service import run_report, validate_credentials
 

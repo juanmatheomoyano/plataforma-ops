@@ -69,7 +69,7 @@ async function downloadBackendExcel(scope, grupos, eventoColumns, filtros) {
   if (filePath) await writeFile(filePath, new Uint8Array(data))
 }
 
-export function ResultsTable({ rows, dashboard, operacion, scope, filtros, onFilterErrors, eventoColumns = [], loadingEventos = false, selectedGrupos }) {
+export function ResultsTable({ rows, dashboard, operacion, scope, filtros, eventoColumns = [], loadingEventos = false, selectedGrupos }) {
   const [globalFilter, setGlobalFilter] = useState("")
   const [showOnlyErrors, setShowOnlyErrors] = useState(false)
   const [colFilters, setColFilters] = useState({ seller: "", brand: "", level: "", estado: "", resultado: "" })

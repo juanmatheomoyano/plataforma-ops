@@ -1,13 +1,8 @@
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { CUOTA_PRESETS } from "../constants"
 
 // Presets de cuotas: el operador elige max, el set completo se deriva automáticamente
-export const CUOTA_PRESETS = {
-  9:  { label: "hasta 9 cuotas",  set: [9],              desc: "9" },
-  12: { label: "hasta 12 cuotas", set: [9, 12],          desc: "9 · 12" },
-  18: { label: "hasta 18 cuotas", set: [9, 12, 18],      desc: "9 · 12 · 18" },
-  24: { label: "hasta 24 cuotas", set: [9, 12, 18, 24],  desc: "9 · 12 · 18 · 24" },
-}
 
 export function EventoConfigPanel({ value, onChange }) {
   function set(field, val) {

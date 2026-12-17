@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import client from "@/core/api/client"
-import { CUOTA_PRESETS } from "@/modules/validacion_eventos/components/EventoConfigPanel"
+import { CUOTA_PRESETS } from "@/modules/validacion_eventos/constants"
 
 const ESTADO_BADGE = {
   activo:   "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700",
@@ -170,6 +170,7 @@ export function AdministrarEventosPanel({ refreshKey }) {
     }
   }, [])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos
   useEffect(() => { fetchEventos() }, [fetchEventos, refreshKey])
 
   async function handleToggle(evento) {

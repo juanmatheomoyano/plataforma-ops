@@ -4,7 +4,7 @@ Ver RETRO.md → "CORS reabierto a *". Este test evita que vuelva a pasar.
 """
 from fastapi.testclient import TestClient
 
-from app.main import app, _ALLOWED_ORIGINS
+from app.main import _ALLOWED_ORIGINS, app
 
 client = TestClient(app)
 

@@ -1,0 +1,2 @@
+# Herramientas de desarrollo y CI (no se instalan en producción)
+ruff==0.17.7

@@ -42,6 +42,7 @@ export function UserFormModal({ open, onClose, user, onSaved }) {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario al abrirlo
     setForm(
       isEdit
         ? {

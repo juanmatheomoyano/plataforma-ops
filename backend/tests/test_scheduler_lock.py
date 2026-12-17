@@ -1,5 +1,4 @@
 """Tests del context manager job_lock y del gate del sync marketplace."""
-import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest

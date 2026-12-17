@@ -1,6 +1,5 @@
 """Endpoint /auditoria — consulta del audit_log (solo admin)."""
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse

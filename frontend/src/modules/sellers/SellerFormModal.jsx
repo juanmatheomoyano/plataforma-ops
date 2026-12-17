@@ -125,6 +125,7 @@ export function SellerFormModal({ open, onClose, seller, onSaved }) {
   useEffect(() => {
     const integracion = form.integracion
     if (!integracion || !SPECS_VISIBLE_FOR.includes(integracion)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- la integración no tiene specs
       setSpecs([])
       return
     }
@@ -136,6 +137,7 @@ export function SellerFormModal({ open, onClose, seller, onSaved }) {
   }, [form.integracion])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario al abrirlo
     setShowNewIntegracion(false)
     setShowNewSpec(false)
     setForm(

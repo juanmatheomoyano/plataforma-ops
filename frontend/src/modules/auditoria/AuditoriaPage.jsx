@@ -49,6 +49,7 @@ export default function AuditoriaPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial
     load(0)
     client.get("/auditoria/actions").then(({ data }) => setActions(data || [])).catch(() => {})
   }, [])

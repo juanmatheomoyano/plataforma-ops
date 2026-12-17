@@ -3,14 +3,14 @@ import logging
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
-from app.core.limiter import limiter
 from app.core.database import AsyncSessionLocal
+from app.core.limiter import limiter
 from app.core.logging_config import RequestIdMiddleware, configure_logging
 from app.core.observability import init_sentry
 from app.core.scheduler import job_lock
@@ -24,8 +24,8 @@ from app.modules.crud_medios.router import router as crud_medios_router
 from app.modules.crud_medios.service import cleanup_old_operations
 from app.modules.crud_medios.vtex_client import close_client as close_vtex_client
 from app.modules.dashboard.router import router as dashboard_router
-from app.modules.payway.router import router as payway_router
 from app.modules.eventos.router import router as eventos_router
+from app.modules.payway.router import router as payway_router
 from app.modules.sellers.marketplace_client import close_client as close_marketplace_client
 from app.modules.sellers.router import router as sellers_router
 from app.modules.sellers.service import sync_marketplace_sellers

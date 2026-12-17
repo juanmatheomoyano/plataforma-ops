@@ -36,9 +36,8 @@ os.environ.setdefault("MARKETPLACE_URL", "https://x.com")
 # El script vive en backend/scripts/, agrego backend/ al path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.modules.payway.excel_io import read_payway_keys, InvalidPaywayKeysFile  # noqa: E402
+from app.modules.payway.excel_io import InvalidPaywayKeysFile, read_payway_keys  # noqa: E402
 from app.modules.payway.service import validate_credentials  # noqa: E402
-
 
 AMBIENTE = "produccion"  # cambiar a "sandbox" para probar contra dev
 

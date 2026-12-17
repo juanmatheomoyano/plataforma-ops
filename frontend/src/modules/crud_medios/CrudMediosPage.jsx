@@ -15,15 +15,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/core/auth/useAuth"
 import client from "@/core/api/client"
 import { ExecutionPanel } from "./components/ExecutionPanel"
-import { FiltrosPanel, EMPTY_FILTROS } from "./components/FiltrosPanel"
+import { FiltrosPanel } from "./components/FiltrosPanel"
 import { HistorialTable } from "./components/HistorialTable"
 import { OperacionSelector } from "./components/OperacionSelector"
-import { ReadValidacionConfig, TODOS_GRUPOS } from "./components/ReadValidacionConfig"
+import { ReadValidacionConfig } from "./components/ReadValidacionConfig"
 import { ResultsTable } from "./components/ResultsTable"
 import { ScopeSelector } from "./components/ScopeSelector"
 import { PageContainer, PageHeader } from "@/components/PageHeader"
+import { EMPTY_FILTROS, TODOS_GRUPOS } from "./constants"
 
 const WRITE_ROLES = ["admin"] // igual que _WRITE_ROLES del backend
+const SIMULATE_ROLES = ["admin", "supervisor"] // pueden usar C/U/D en Dry Run
 
 const EMPTY_CREATE = {
   rule_name_prefix: "",
@@ -102,6 +104,7 @@ function buildFiltrosPayload(filtros) {
 export default function CrudMediosPage() {
   const { hasRole } = useAuth()
   const canRunReal = hasRole(WRITE_ROLES)
+  const canSimulate = hasRole(SIMULATE_ROLES)
 
   const [sellerIds, setSellerIds] = useState([])
   const [filtros, setFiltros] = useState(EMPTY_FILTROS)
@@ -339,7 +342,7 @@ export default function CrudMediosPage() {
             <OperacionSelector
               {...opConfig}
               onChange={setOpConfig}
-              canWrite={canRunReal}
+              canWrite={canSimulate}
             />
 
             {/* 2. Validación (solo Read) — justo después del selector */}

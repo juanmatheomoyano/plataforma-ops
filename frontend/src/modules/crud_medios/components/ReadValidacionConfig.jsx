@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react"
 import client from "@/core/api/client"
-
-export const TODOS_GRUPOS = [
-  { key: "Tarjetas en 1 pago",    label: "1 pago" },
-  { key: "Tarjetas en 6 cuotas",  label: "6 cuotas" },
-]
+import { TODOS_GRUPOS } from "../constants"
 
 export function ReadValidacionConfig({ selectedGrupos, onGruposChange, selectedEventos, onEventosChange }) {
   const [eventosDisponibles, setEventosDisponibles] = useState([])

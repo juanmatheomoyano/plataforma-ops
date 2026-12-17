@@ -424,13 +424,14 @@ function ReportTab({ file, validation, onJobActiveChange }) {
     }
   }, [file, dateFrom, dateTo, estadoId, validatedSitesJson, totalUnitsEstimate])
 
+  const jobId = job?.id
   const handleDownload = useCallback(async () => {
-    if (!job?.id) return
+    if (!jobId) return
     try {
       // Tauri WebView no soporta <a download> — usamos el save dialog nativo
       // + writeFile. En build web puro caeríamos a otro path, pero acá la app
       // siempre corre en Tauri.
-      const resp = await client.get(`/payway/jobs/${job.id}/download`, {
+      const resp = await client.get(`/payway/jobs/${jobId}/download`, {
         responseType: "arraybuffer",
       })
       // v2.1.2+: el backend arma un ZIP con Consolidado + XLSX por seller + Logs.
@@ -445,7 +446,7 @@ function ReportTab({ file, validation, onJobActiveChange }) {
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? e?.message ?? "Error al descargar")
     }
-  }, [job?.id, dateFrom, dateTo])
+  }, [jobId, dateFrom, dateTo])
 
   const isRunning = job && (job.status === "pending" || job.status === "running")
   const isDone = job?.status === "done"

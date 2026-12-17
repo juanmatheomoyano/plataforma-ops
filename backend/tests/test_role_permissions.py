@@ -24,7 +24,6 @@ from app.modules.auth.models import User, UserRole
 from app.modules.users.schemas import UserUpdate
 from app.modules.users.service import update_user
 
-
 ROLES = ["admin", "supervisor", "analista", "viewer"]
 UUID_PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
 

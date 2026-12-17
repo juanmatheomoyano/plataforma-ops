@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import client from "@/core/api/client"
 import { ScopeSelector } from "@/modules/crud_medios/components/ScopeSelector"
-import { CUOTA_PRESETS } from "@/modules/validacion_eventos/components/EventoConfigPanel"
+import { CUOTA_PRESETS } from "@/modules/validacion_eventos/constants"
 
 const EMPTY = {
   nombre: "",

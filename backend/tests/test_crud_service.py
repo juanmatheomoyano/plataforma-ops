@@ -2,21 +2,20 @@
 Tests unitarios para la lógica de filtros y validación de cuotas del CRUD.
 No requieren BD ni conexión a VTEX.
 """
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from datetime import datetime, timedelta, timezone
-from app.modules.crud_medios.service import (
-    _normalize_to_ar,
-    matches_filters,
-    check_cuota_group,
-    AR_TZ,
-    _LC,
-)
-from app.modules.crud_medios.schemas import FiltrosRequest
+from datetime import timedelta
 
+from app.modules.crud_medios.schemas import FiltrosRequest
+from app.modules.crud_medios.service import (
+    _LC,
+    _normalize_to_ar,
+    check_cuota_group,
+    matches_filters,
+)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers

@@ -1,19 +1,15 @@
-import { createContext, useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import client, { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/core/api/client"
 import { setSentryUser } from "@/core/observability"
-
-export const AuthContext = createContext(null)
+import { AuthContext } from "./context"
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(() => !!getAccessToken())
 
   useEffect(() => {
     // Attempt to restore session only if a token exists in memory
-    if (!getAccessToken()) {
-      setIsLoading(false)
-      return
-    }
+    if (!getAccessToken()) return
     client
       .get("/auth/me")
       .then(({ data }) => { setUser(data); setSentryUser(data) })

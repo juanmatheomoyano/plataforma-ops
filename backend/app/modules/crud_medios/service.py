@@ -5,13 +5,13 @@ Migrado desde crud_medios_de_pago_v6.py con lógica de filtros y fechas preserva
 import asyncio
 import logging
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.eventos.models import Evento
-from app.modules.sellers.models import EstadoKeys, Seller
+from app.modules.sellers.models import Seller
 from app.modules.sellers.service import get_decrypted_credentials
 
 from . import vtex_client

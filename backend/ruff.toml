@@ -1,0 +1,11 @@
+target-version = "py311"
+line-length = 120
+extend-exclude = ["alembic/versions"]
+
+[lint]
+# Errores reales (F, E9) e imports (I, E4). El estilo no se fuerza para no reformatear todo.
+select = ["E4", "E9", "F", "I"]
+
+[lint.per-file-ignores]
+# Sentry y logging se inicializan antes de importar los módulos de la app
+"app/main.py" = ["E402"]

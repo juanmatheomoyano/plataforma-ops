@@ -1,6 +1,6 @@
 import io
+import os
 import uuid
-from datetime import datetime, timezone
 
 import openpyxl
 from fastapi import HTTPException, UploadFile, status
@@ -8,14 +8,12 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import os
-
 from app.core.security import hash_password, verify_password
 from app.modules.auth.models import LEGACY_ROLE_MAPPING, RefreshToken, User, UserRole
 
-DEFAULT_INITIAL_PASSWORD = os.getenv("DEFAULT_INITIAL_PASSWORD", "ChangeMe.2026")
-
 from .schemas import ChangePassword, SelfChangePassword, UserCreate, UserImportError, UserImportUpdateResult, UserUpdate
+
+DEFAULT_INITIAL_PASSWORD = os.getenv("DEFAULT_INITIAL_PASSWORD", "ChangeMe.2026")
 
 
 async def get_all_users(db: AsyncSession) -> list[User]:

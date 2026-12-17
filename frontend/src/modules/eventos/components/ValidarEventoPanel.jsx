@@ -4,7 +4,8 @@ import { CalendarCheck, Download, Loader2, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import client from "@/core/api/client"
 import { ScopeSelector } from "@/modules/crud_medios/components/ScopeSelector"
-import { EventoConfigPanel, CUOTA_PRESETS } from "@/modules/validacion_eventos/components/EventoConfigPanel"
+import { EventoConfigPanel } from "@/modules/validacion_eventos/components/EventoConfigPanel"
+import { CUOTA_PRESETS } from "@/modules/validacion_eventos/constants"
 import { EventoResultsTable } from "@/modules/validacion_eventos/components/EventoResultsTable"
 
 const EMPTY_EVENTO = {

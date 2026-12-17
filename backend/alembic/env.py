@@ -11,14 +11,14 @@ from alembic import context
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from app.core.config import settings
-from app.core.database import Base
+import app.core.audit  # noqa: F401 — registers AuditLog
+import app.core.scheduler  # noqa: F401 — registers SchedulerLock
 import app.modules.auth.models  # noqa: F401 — registers models on Base.metadata
-import app.modules.sellers.models  # noqa: F401
 import app.modules.crud_medios.models  # noqa: F401
 import app.modules.eventos.models  # noqa: F401
-import app.core.scheduler  # noqa: F401 — registers SchedulerLock
-import app.core.audit  # noqa: F401 — registers AuditLog
+import app.modules.sellers.models  # noqa: F401
+from app.core.config import settings
+from app.core.database import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.async_database_url)

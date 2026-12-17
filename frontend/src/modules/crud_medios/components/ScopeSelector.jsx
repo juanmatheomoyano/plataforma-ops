@@ -40,6 +40,7 @@ export function ScopeSelector({ onChange }) {
     } else {
       onChange(selected.map((s) => s.seller_id))
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- limpia la selección al cambiar de modo
     setSelected([])
     setSelectedAnalista("")
     setSearch("")

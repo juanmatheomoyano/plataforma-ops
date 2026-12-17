@@ -37,10 +37,9 @@ os.environ.setdefault("MARKETPLACE_URL", "https://x.com")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.modules.payway.excel_io import read_payway_keys, InvalidPaywayKeysFile  # noqa: E402
+from app.modules.payway.excel_io import InvalidPaywayKeysFile, read_payway_keys  # noqa: E402
 from app.modules.payway.jobs import store  # noqa: E402
 from app.modules.payway.service import run_report, validate_credentials  # noqa: E402
-
 
 AMBIENTE = "produccion"
 ESTADO_ID = "0"  # Todos

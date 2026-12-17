@@ -20,7 +20,6 @@ import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .excel_io import build_report_zip
 from .jobs import Job, store
 from .sac_client import SACClient, SACSite
 

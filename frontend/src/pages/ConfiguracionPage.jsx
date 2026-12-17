@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Moon, RefreshCw, Sun } from "lucide-react"
-import { useTheme } from "@/core/theme/ThemeContext"
+import { useTheme } from "@/core/theme/useTheme"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"

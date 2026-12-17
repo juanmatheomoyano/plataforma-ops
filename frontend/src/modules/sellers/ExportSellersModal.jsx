@@ -23,6 +23,7 @@ export function ExportSellersModal({ open, onClose, isAdmin }) {
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el modal al abrirlo
       setWithCreds(false)
       setConfirmRisk(false)
       setPassword(null)

@@ -91,9 +91,9 @@ async def main(apply: bool) -> None:
             print(f"  {sid}: {val!r}")
 
     if not apply:
-        print(f"\n(dry-run) Corré con --apply para persistir los cambios.")
+        print("\n(dry-run) Corré con --apply para persistir los cambios.")
     else:
-        print(f"\n✅ Cambios persistidos en la BD.")
+        print("\n✅ Cambios persistidos en la BD.")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,20 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 const STORAGE_KEY = "last_seen_version"
 const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || "dev"
+
+function detectNewVersion() {
+  if (CURRENT_VERSION === "dev") return null
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) return stored !== CURRENT_VERSION ? CURRENT_VERSION : null
+    // Primera instalación: persistir sin anunciar.
+    localStorage.setItem(STORAGE_KEY, CURRENT_VERSION)
+  } catch {
+    // localStorage bloqueado: ignorar.
+  }
+  return null
+}
 
 /**
  * Detecta si la app corriendo es una versión distinta a la última que el
@@ -20,32 +33,7 @@ const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || "dev"
  *      → Se anuncia con `newVersion = CURRENT_VERSION`.
  */
 export function useVersionAnnouncement() {
-  const [newVersion, setNewVersion] = useState(null)
-
-  useEffect(() => {
-    if (CURRENT_VERSION === "dev") return
-
-    let stored
-    try {
-      stored = localStorage.getItem(STORAGE_KEY)
-    } catch {
-      return
-    }
-
-    if (!stored) {
-      // Primera instalación: persistir sin anunciar.
-      try {
-        localStorage.setItem(STORAGE_KEY, CURRENT_VERSION)
-      } catch {
-        // localStorage bloqueado: ignorar.
-      }
-      return
-    }
-
-    if (stored !== CURRENT_VERSION) {
-      setNewVersion(CURRENT_VERSION)
-    }
-  }, [])
+  const [newVersion, setNewVersion] = useState(detectNewVersion)
 
   function dismiss() {
     try {

@@ -18,4 +18,14 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // Corren en Node, no en el navegador
+    files: ['*.config.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    // Componentes de shadcn/ui: exportan sus variantes junto al componente
+    files: ['src/components/ui/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

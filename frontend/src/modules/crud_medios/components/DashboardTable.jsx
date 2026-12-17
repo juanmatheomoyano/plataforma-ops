@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react"
 import { ChevronDown, ChevronUp, Loader2 } from "lucide-react"
-import { TODOS_GRUPOS } from "./ReadValidacionConfig"
+import { TODOS_GRUPOS } from "../constants"
 
 const GRUPOS = TODOS_GRUPOS.map((g) => g.key)
 

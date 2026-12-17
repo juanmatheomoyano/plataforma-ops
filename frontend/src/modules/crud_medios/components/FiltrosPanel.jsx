@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
+import { EMPTY_FILTROS } from "../constants"
 
 const BRANDS = ["Visa", "Mastercard", "Electron"]
 
@@ -29,28 +30,6 @@ const LEVEL_CHIPS = [
 ]
 
 const ALL_LEVEL_VALUES = LEVEL_CHIPS.map((l) => l.value)
-
-export const EMPTY_FILTROS = {
-  brands: [],
-  levels: [],
-  levels_mode: "include",
-  estado: "todos",
-  nombre: "",
-  connector: "todos",
-  cuotas: "",
-  cuotas_mode: "exacta",
-  fecha_mode: "todos",
-  fecha_ini_date: "",
-  fecha_fin_date: "",
-  horario_ini: "",
-  horario_ini_mode: "include",
-  horario_fin: "",
-  horario_fin_mode: "include",
-  tiene_interes: "todos",
-  interes_externo: "todos",
-  es_default: "todos",
-  emisor: "todos",
-}
 
 function ToggleGroup({ value, onChange, options }) {
   return (

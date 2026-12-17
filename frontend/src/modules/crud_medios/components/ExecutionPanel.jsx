@@ -1,19 +1,17 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { CheckCircle2, Loader2, Play, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export function ExecutionPanel({ canExecute, loading, result, error, progress, onExecute }) {
   const [elapsed, setElapsed] = useState(0)
-  const timerRef = useRef(null)
 
   useEffect(() => {
-    if (loading) {
+    if (!loading) return
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000)
+    return () => {
+      clearInterval(timer)
       setElapsed(0)
-      timerRef.current = setInterval(() => setElapsed((s) => s + 1), 1000)
-    } else {
-      clearInterval(timerRef.current)
     }
-    return () => clearInterval(timerRef.current)
   }, [loading])
 
   return (
