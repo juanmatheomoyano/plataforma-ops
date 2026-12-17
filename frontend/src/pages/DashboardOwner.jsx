@@ -75,9 +75,9 @@ export default function DashboardOwner({ user }) {
     }
   }, [])
 
-  // Fallback: si el endpoint no está desplegado, mostramos el dashboard legacy
+  // Fallback: si el endpoint no está desplegado o falló, mostramos el dashboard legacy
   // sin friccionar al usuario. Se activa auto cuando el backend prod tenga el endpoint.
-  if (notDeployed) {
+  if (notDeployed || (!loading && !data)) {
     return <DashboardLegacy />
   }
 
