@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useState } from "react"
-import client, { clearTokens, getAccessToken, setTokens } from "@/core/api/client"
+import client, { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/core/api/client"
 import { setSentryUser } from "@/core/observability"
 
 export const AuthContext = createContext(null)
@@ -30,11 +30,9 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      const token = getAccessToken()
-      if (token) {
-        await client.post("/auth/logout", {
-          refresh_token: token, // logout sends whichever token we have
-        })
+      const refreshToken = getRefreshToken()
+      if (refreshToken) {
+        await client.post("/auth/logout", { refresh_token: refreshToken })
       }
     } finally {
       clearTokens()

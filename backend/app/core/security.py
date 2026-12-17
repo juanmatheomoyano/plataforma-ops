@@ -1,4 +1,5 @@
 import hashlib
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -20,7 +21,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 def create_access_token(user_id: str, role: str, roles: list[str] | None = None) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
-    payload = {"sub": user_id, "role": role, "exp": expire}
+    payload = {"sub": user_id, "role": role, "exp": expire, "type": "access"}
     if roles:
         payload["roles"] = roles
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
@@ -28,7 +29,8 @@ def create_access_token(user_id: str, role: str, roles: list[str] | None = None)
 
 def create_refresh_token(user_id: str, role: str, roles: list[str] | None = None) -> str:
     expire = datetime.now(timezone.utc) + timedelta(days=settings.JWT_REFRESH_EXPIRE_DAYS)
-    payload = {"sub": user_id, "role": role, "exp": expire}
+    # jti: sin esto, dos logins del mismo usuario en el mismo segundo generan el mismo token
+    payload = {"sub": user_id, "role": role, "exp": expire, "type": "refresh", "jti": uuid.uuid4().hex}
     if roles:
         payload["roles"] = roles
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)

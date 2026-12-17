@@ -24,7 +24,9 @@ async def get_current_user(
     try:
         payload = decode_token(creds.credentials)
         user_id: str = payload.get("sub")
-        if not user_id:
+        # Un refresh token no sirve para llamar a la API. Los tokens emitidos antes de
+        # v2.3.0 no traen `type`: se rechazan y el cliente renueva solo con su refresh.
+        if not user_id or payload.get("type") != "access":
             raise exc
     except JWTError:
         raise exc

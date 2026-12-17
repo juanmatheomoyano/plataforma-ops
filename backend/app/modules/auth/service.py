@@ -66,7 +66,8 @@ async def refresh(refresh_token: str, db: AsyncSession) -> dict:
     try:
         payload = decode_token(refresh_token)
         user_id = payload.get("sub")
-        if not user_id:
+        # Sin `type` son refresh tokens previos a v2.3.0: se aceptan, abajo se validan contra la BD
+        if not user_id or payload.get("type", "refresh") != "refresh":
             raise exc
     except JWTError:
         raise exc

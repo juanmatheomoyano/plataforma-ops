@@ -20,6 +20,10 @@ export function getAccessToken() {
   return accessToken
 }
 
+export function getRefreshToken() {
+  return refreshToken
+}
+
 const client = axios.create({ baseURL: BASE_URL })
 
 client.interceptors.request.use((config) => {
@@ -44,7 +48,8 @@ client.interceptors.response.use(
   async (error) => {
     const original = error.config
 
-    if (error.response?.status !== 401 || original._retry) {
+    // Sin refresh token no hay sesión que renovar (ej. login con contraseña incorrecta)
+    if (error.response?.status !== 401 || original._retry || !refreshToken) {
       return Promise.reject(error)
     }
 

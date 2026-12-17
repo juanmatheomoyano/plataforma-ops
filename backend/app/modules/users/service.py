@@ -4,14 +4,14 @@ from datetime import datetime, timezone
 
 import openpyxl
 from fastapi import HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import os
 
 from app.core.security import hash_password, verify_password
-from app.modules.auth.models import User, UserRole
+from app.modules.auth.models import RefreshToken, User, UserRole
 
 DEFAULT_INITIAL_PASSWORD = os.getenv("DEFAULT_INITIAL_PASSWORD", "ChangeMe.2026")
 
@@ -89,6 +89,12 @@ async def reset_password(
 ) -> User:
     user = await get_user_by_id(user_id, db)
     user.hashed_password = hash_password(data.new_password)
+    # Cierra las sesiones abiertas con la contraseña anterior
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked.is_(False))
+        .values(revoked=True)
+    )
     await db.commit()
     await db.refresh(user)
     return user
