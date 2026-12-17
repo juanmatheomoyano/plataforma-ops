@@ -10,6 +10,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.eventos.models import Evento
 from app.modules.sellers.models import EstadoKeys, Seller
 from app.modules.sellers.service import get_decrypted_credentials
 
@@ -163,13 +164,10 @@ REQUIRED_FIRMAS = {"2": "Visa", "4": "Mastercard"}
 _L1 = frozenset({"electron", "business", "corporate t", "premier", "purchasing"})
 _LC = frozenset({"classic", "gold", "gold/prem", "platinum", "black", "signature"})
 
+# Solo las cuotas permanentes. Las de 9 a 24 son acciones puntuales: se validan con un evento.
 CUOTA_CONFIGS: list[tuple[str, frozenset, frozenset]] = [
     ("Tarjetas en 1 pago",    _L1, frozenset({1})),
     ("Tarjetas en 6 cuotas",  _LC, frozenset({1, 3, 6})),
-    ("Tarjetas en 9 cuotas",  _LC, frozenset({1, 3, 6, 9})),
-    ("Tarjetas en 12 cuotas", _LC, frozenset({1, 3, 6, 9, 12})),
-    ("Tarjetas en 18 cuotas", _LC, frozenset({1, 3, 6, 9, 12, 18})),
-    ("Tarjetas en 24 cuotas", _LC, frozenset({1, 3, 6, 9, 12, 18, 24})),
 ]
 
 
@@ -187,22 +185,21 @@ def _normalize_connector(conn: str) -> str:
     return CONNECTOR_ALIASES.get(conn.lower().strip(), conn.lower().strip())
 
 
+VIGENTE = "Sí"
+PROGRAMADA = "No (no comenzó)"
+
+
 def _is_vigente(begin_date: str | None, end_date: str | None) -> str:
-    hoy = datetime.now(timezone.utc).date()
-    try:
-        inicio = datetime.fromisoformat(
-            begin_date.replace("Z", "+00:00")
-        ).date() if begin_date else None
-        fin = datetime.fromisoformat(
-            end_date.replace("Z", "+00:00")
-        ).date() if end_date else None
-        if inicio and hoy < inicio:
-            return "No (no comenzó)"
-        if fin and hoy > fin:
-            return "No (vencida)"
-        return "Sí"
-    except Exception:
+    ahora = datetime.now(AR_TZ)
+    inicio = _normalize_to_ar(begin_date)
+    fin = _normalize_to_ar(end_date)
+    if (begin_date and inicio is None) or (end_date and fin is None):
         return "Sin fecha"
+    if inicio and ahora < inicio:
+        return PROGRAMADA
+    if fin and ahora > fin:
+        return "No (vencida)"
+    return VIGENTE
 
 
 def parse_rule_enriched(seller_id: str, seller_name: str, rule: dict) -> dict:
@@ -293,78 +290,64 @@ def _valor_min_invalido_val(v) -> bool:
         return True
 
 
+def _inicio_programado(rules: list[dict]) -> str:
+    """Texto con el primer inicio de un conjunto de reglas programadas."""
+    inicios = [d for r in rules if (d := _normalize_to_ar(r.get("fecha_inicio")))]
+    if not inicios:
+        return "programada, todavía no vigente"
+    return f"programada, todavía no vigente (inicia {min(inicios).strftime('%d/%m/%Y %H:%M')})"
+
+
 def check_1pago_group(rules: list[dict]) -> tuple[str, list[str]]:
     """
     Validación específica para "Tarjetas en 1 pago" (nuevo manual VTEX).
 
+    Las reglas deshabilitadas o vencidas se tratan como si no existieran.
+
     OK si el seller cumple:
-      1) Tiene las 3 reglas habilitadas:
+      1) Tiene las 3 reglas habilitadas y vigentes:
          - Visa (PS 2) con cuotas={1} y sin cardLevel
          - Mastercard (PS 4) con cuotas={1} y sin cardLevel
-         - Visa Electron (PS 10) — no informa cuotas ni level, solo tiene que existir habilitada
-      2) NO conviven reglas obsoletas de 1 cuota con level habilitadas
+         - Visa Electron (PS 10) — no informa cuotas ni level, solo tiene que existir
+      2) NO conviven reglas obsoletas de 1 cuota con level
          (Visa o Master con cuotas={1} y cardLevel no vacío deben eliminarse
           porque el nuevo manual manda 1 pago sin level).
     """
-    def _is_no_level(r: dict) -> bool:
-        return not (r.get("nivel_tarjeta") or "").strip()
+    def _ps(r: dict) -> str:
+        return str(r.get("id_sistema_pago", "")).strip()
 
-    def _has_level(r: dict) -> bool:
-        return bool((r.get("nivel_tarjeta") or "").strip())
+    def _level(r: dict) -> str:
+        return (r.get("nivel_tarjeta") or "").strip()
 
     def _cuotas_1(r: dict) -> bool:
         return _parse_cuotas_set_str(r.get("cuotas_disponibles")) == frozenset({1})
 
-    enabled = [r for r in rules if r.get("habilitada") == "Sí"]
-
-    visa_ok = any(
-        r for r in enabled
-        if str(r.get("id_sistema_pago", "")) == "2" and _is_no_level(r) and _cuotas_1(r)
-    )
-    master_ok = any(
-        r for r in enabled
-        if str(r.get("id_sistema_pago", "")) == "4" and _is_no_level(r) and _cuotas_1(r)
-    )
-    electron_ok = any(
-        r for r in enabled
-        if str(r.get("id_sistema_pago", "")) == "10"
-    )
-
-    # Reglas obsoletas: Visa/Master habilitadas con cuota={1} y ALGÚN level
-    obsoletas_visa = sorted({
-        (r.get("nivel_tarjeta") or "").strip()
-        for r in enabled
-        if str(r.get("id_sistema_pago", "")) == "2" and _has_level(r) and _cuotas_1(r)
-    })
-    obsoletas_master = sorted({
-        (r.get("nivel_tarjeta") or "").strip()
-        for r in enabled
-        if str(r.get("id_sistema_pago", "")) == "4" and _has_level(r) and _cuotas_1(r)
-    })
-
-    # Nada configurado → "No configurado" (consistente con el resto de los grupos)
-    relevantes = [
-        r for r in rules
-        if str(r.get("id_sistema_pago", "")) in {"2", "4", "10"}
-    ]
-    if not relevantes:
+    enabled = [r for r in rules if r.get("habilitada") == "Sí" and _ps(r) in {"2", "4", "10"}]
+    vigentes = [r for r in enabled if r.get("vigente_hoy") == VIGENTE]
+    programadas = [r for r in enabled if r.get("vigente_hoy") == PROGRAMADA]
+    if not vigentes and not programadas:
         return "No configurado", []
 
-    motivos: list[str] = []
-    if not visa_ok:
-        motivos.append("Visa: falta regla habilitada con cuota 1 y sin level")
-    if not master_ok:
-        motivos.append("Mastercard: falta regla habilitada con cuota 1 y sin level")
-    if not electron_ok:
-        motivos.append("Visa Electron: falta regla habilitada")
-    if obsoletas_visa:
-        motivos.append(f"Visa: reglas obsoletas de 1 cuota con level (eliminar): {obsoletas_visa}")
-    if obsoletas_master:
-        motivos.append(f"Mastercard: reglas obsoletas de 1 cuota con level (eliminar): {obsoletas_master}")
+    def _es_1pago(r: dict, ps: str) -> bool:
+        return _ps(r) == ps and (ps == "10" or (not _level(r) and _cuotas_1(r)))
 
-    if not motivos:
-        return "Ok", []
-    return "A corregir", motivos
+    motivos: list[str] = []
+    for ps, falta in (
+        ("2", "Visa: falta regla habilitada con cuota 1 y sin level"),
+        ("4", "Mastercard: falta regla habilitada con cuota 1 y sin level"),
+        ("10", "Visa Electron: falta regla habilitada"),
+    ):
+        if any(_es_1pago(r, ps) for r in vigentes):
+            continue
+        futuras = [r for r in programadas if _es_1pago(r, ps)]
+        motivos.append(f"{falta.split(':')[0]}: {_inicio_programado(futuras)}" if futuras else falta)
+
+    for ps, nombre in REQUIRED_FIRMAS.items():
+        obsoletas = sorted({_level(r) for r in vigentes if _ps(r) == ps and _level(r) and _cuotas_1(r)})
+        if obsoletas:
+            motivos.append(f"{nombre}: reglas obsoletas de 1 cuota con level (eliminar): {obsoletas}")
+
+    return ("A corregir", motivos) if motivos else ("Ok (vigente)", [])
 
 
 def check_cuota_group(
@@ -374,99 +357,53 @@ def check_cuota_group(
     col_name: str,
 ) -> tuple[str, list[str]]:
     """
-    Evalúa el estado del grupo de cuotas para un seller.
-    Recibe la lista COMPLETA de reglas enriquecidas del seller.
-    Retorna (estado, motivos).
-    Fiel a check_cuota_group del script v3.5.
+    Evalúa el estado del grupo de cuotas para un seller a partir de TODAS sus reglas.
+
+    - Deshabilitadas o vencidas: no cuentan, como si no existieran.
+    - Solo programadas a futuro: "A corregir" (estas cuotas deben estar siempre vigentes).
+    - "Ok (vigente)" es el único Ok. El valor se mantiene por las apps ya instaladas.
     """
-    group = [
+    habilitadas = [
         r for r in rules
         if r.get("nivel_tarjeta", "").lower().strip() in target_levels
-        and r.get("nivel_tarjeta", "").strip() != ""
+        and r.get("habilitada") == "Sí"
+        and _parse_cuotas_set_str(r.get("cuotas_disponibles")) == expected
     ]
-    if not group:
+    vigentes = [r for r in habilitadas if r.get("vigente_hoy") == VIGENTE]
+    if not vigentes:
+        programadas = [r for r in habilitadas if r.get("vigente_hoy") == PROGRAMADA]
+        if programadas:
+            return "A corregir", [f"[{col_name}] {_inicio_programado(programadas)}"]
         return "No configurado", []
-
-    for r in group:
-        r["_cuotas"] = _parse_cuotas_set_str(r.get("cuotas_disponibles"))
-
-    any_with_expected = [r for r in group if r["_cuotas"] == expected]
-    if not any_with_expected:
-        return "No configurado", []
-
-    hab = [r for r in group if r.get("habilitada") == "Sí"]
-    for r in hab:
-        if "_cuotas" not in r:
-            r["_cuotas"] = _parse_cuotas_set_str(r.get("cuotas_disponibles"))
-    matching = [r for r in hab if r["_cuotas"] == expected]
 
     motivos: list[str] = []
-    tl = set(target_levels)
 
-    if not matching:
-        disabled_with_expected = [r for r in any_with_expected if r.get("habilitada") == "No"]
-        if disabled_with_expected:
-            check_base = disabled_with_expected
-        else:
-            found_cuotas: list[int] = sorted({
-                int(c) for r in hab
-                for c in (r.get("cuotas_disponibles") or "").split(",")
-                if c.strip().isdigit()
-            })
-            motivos.append(
-                f"cuotas incorrectas — encontradas: {found_cuotas}, esperadas: {sorted(expected)}"
-            )
-            check_base = hab if hab else group
-    else:
-        check_base = matching
-
-    # Check 2: firmas obligatorias Visa (id=2) + Mastercard (id=4)
     for firma_id, firma_name in REQUIRED_FIRMAS.items():
-        firma_rules = [
-            r for r in check_base
+        covered = {
+            r.get("nivel_tarjeta", "").lower().strip() for r in vigentes
             if str(r.get("id_sistema_pago", "")).strip() == firma_id
-        ]
-        if not firma_rules:
+        }
+        if not covered:
             motivos.append(f"falta firma {firma_name} (id {firma_id})")
-        else:
-            covered = {r.get("nivel_tarjeta", "").lower().strip() for r in firma_rules}
-            missing = tl - covered
-            if missing:
-                motivos.append(f"{firma_name}: levels faltantes: {sorted(missing)}")
+        elif missing := target_levels - covered:
+            motivos.append(f"{firma_name}: levels faltantes: {sorted(missing)}")
 
-    # Check 3: conector válido
-    bad_conn = [
-        r for r in check_base
-        if r.get("conector", "").lower().strip() not in VALID_CONNECTORS
-    ]
+    bad_conn = [r for r in vigentes if r.get("conector", "").lower().strip() not in VALID_CONNECTORS]
     if bad_conn:
         bad_names = sorted({r.get("conector", "") for r in bad_conn if r.get("conector")})
         motivos.append(f"conector inválido: {bad_names if bad_names else ['(vacío)']}")
 
-    # Check 4: interes_externo = False
-    bad_int = [r for r in check_base if _is_interes_externo_val(r.get("interes_externo"))]
-    if bad_int:
+    if any(_is_interes_externo_val(r.get("interes_externo")) for r in vigentes):
         motivos.append("interes_externo debe ser False")
 
-    # Check 5: valor_minimo_cuota = 1
-    bad_min = [r for r in check_base if _valor_min_invalido_val(r.get("valor_minimo_cuota"))]
+    bad_min = [r for r in vigentes if _valor_min_invalido_val(r.get("valor_minimo_cuota"))]
     if bad_min:
         vals = sorted({str(r.get("valor_minimo_cuota", "")) for r in bad_min if r.get("valor_minimo_cuota")})
         motivos.append(f"valor_minimo_cuota debe ser 1 (encontrado: {vals})")
 
     if motivos:
         return "A corregir", [f"[{col_name}] {m}" for m in motivos]
-
-    # Si no hay reglas habilitadas con las cuotas correctas, el grupo está inactivo
-    if not matching:
-        return "Ok (inactiva)", []
-
-    vigencias = {r.get("vigente_hoy") for r in matching}
-    if "Sí" in vigencias:
-        return "Ok (vigente)", []
-    if "No (no comenzó)" in vigencias:
-        return "Ok (programado)", []
-    return "Ok (inactiva)", []
+    return "Ok (vigente)", []
 
 
 def build_seller_dashboard(
@@ -489,18 +426,15 @@ def build_seller_dashboard(
     max_c_vals = [r["max_cuotas"] for r in vigentes_active if r.get("max_cuotas") is not None]
     max_cuotas_activas = int(max(max_c_vals)) if max_c_vals else 0
 
-    # Work on copies to avoid mutating the enriched dicts (check_cuota_group adds _cuotas key)
-    rules_copy = [dict(r) for r in rules_enriched]
-
     grupos: dict[str, GrupoDashboard] = {}
     all_motivos: list[str] = []
     for col_name, target_levels, expected in CUOTA_CONFIGS:
         # "Tarjetas en 1 pago" tiene reglas específicas del nuevo manual VTEX
         # (Visa/Master 1 cuota sin level + Visa Electron debito)
         if col_name == "Tarjetas en 1 pago":
-            estado, motivos = check_1pago_group(rules_copy)
+            estado, motivos = check_1pago_group(rules_enriched)
         else:
-            estado, motivos = check_cuota_group(rules_copy, target_levels, expected, col_name)
+            estado, motivos = check_cuota_group(rules_enriched, target_levels, expected, col_name)
         grupos[col_name] = GrupoDashboard(estado=estado, motivos=motivos)
         all_motivos.extend(motivos)
 
@@ -1574,6 +1508,152 @@ def _overlaps_event(
 
 
 _UPPER_CUOTAS = {9, 12, 18, 24}
+_MARGEN_EVENTO = timedelta(days=2)
+
+Ventana = tuple[datetime, datetime]
+
+
+def _distancias(r: dict, ventana: Ventana) -> tuple[timedelta, timedelta] | None:
+    """Distancia del inicio y fin de la regla a los del evento. None si le falta una fecha."""
+    begin = _normalize_to_ar(r.get("fecha_inicio"))
+    end = _normalize_to_ar(r.get("fecha_fin"))
+    if begin is None or end is None:
+        return None
+    return abs(begin - ventana[0]), abs(end - ventana[1])
+
+
+def _es_de_otro_evento(r: dict, propia: Ventana, otras: list[Ventana]) -> bool:
+    """
+    True si la regla corresponde a otro evento superpuesto (ej. Black Friday vs. extendido):
+    sus dos fechas caen junto a las del otro y está más cerca de ese que del propio.
+    """
+    d_propia = _distancias(r, propia)
+    if d_propia is None:
+        return False
+    for otra in otras:
+        d_otra = _distancias(r, otra)
+        if max(d_otra) <= _MARGEN_EVENTO and sum(d_otra, timedelta()) < sum(d_propia, timedelta()):
+            return True
+    return False
+
+
+def evaluate_evento_seller(
+    enriched: list[dict],
+    evento: EventoConfig,
+    otras_ventanas: list[Ventana] | None = None,
+) -> tuple[str, list[str], int]:
+    """
+    Evalúa las reglas de un seller contra un evento.
+    Retorna (estado, motivos, cantidad de reglas consideradas).
+    """
+    expected = frozenset(evento.cuotas_requeridas)
+    event_ini = _parse_art_dt(evento.fecha_ini_art)
+    event_fin = _parse_art_dt(evento.fecha_fin_art)
+
+    # Always-on (sin fecha) y reglas con solo 1,3,6 son base — no cuentan para eventos.
+    activas = [
+        r for r in enriched
+        if r.get("nivel_tarjeta", "").lower().strip() in _LC
+        and r.get("habilitada") == "Sí"
+        and (r.get("fecha_inicio") or r.get("fecha_fin"))
+        and _overlaps_event(r, event_ini, event_fin)
+        and _parse_cuotas_set_str(r.get("cuotas_disponibles")) & _UPPER_CUOTAS
+    ]
+    if event_ini and event_fin:
+        propia = (event_ini, event_fin)
+        activas = [r for r in activas if not _es_de_otro_evento(r, propia, otras_ventanas or [])]
+
+    union_cuotas = frozenset().union(
+        *(_parse_cuotas_set_str(r.get("cuotas_disponibles")) for r in activas)
+    )
+    if not activas or not expected.issubset(union_cuotas):
+        return "No configurado", [], len(activas)
+
+    # Candidata al evento: ventana exacta, o bien ≥50% de las cuotas requeridas
+    # y al menos una fecha a ≤2 días. Deja afuera reglas de mes entero.
+    half_expected = max(1, len(expected) // 2)
+
+    def _is_candidate(r: dict) -> bool:
+        begin = _normalize_to_ar(r.get("fecha_inicio"))
+        end = _normalize_to_ar(r.get("fecha_fin"))
+        if begin == event_ini and end == event_fin:
+            return True
+        if len(_parse_cuotas_set_str(r.get("cuotas_disponibles")) & expected) < half_expected:
+            return False
+        ini_close = event_ini and begin and abs(begin - event_ini) <= _MARGEN_EVENTO
+        fin_close = event_fin and end and abs(end - event_fin) <= _MARGEN_EVENTO
+        return bool(ini_close or fin_close)
+
+    candidatas = [r for r in activas if _is_candidate(r)] if (event_ini or event_fin) else activas
+    if not candidatas:
+        return "No configurado", [], len(activas)
+
+    motivos: list[str] = []
+
+    over_limit = sorted(c for c in union_cuotas if c > evento.max_cuota)
+    if over_limit:
+        motivos.append(f"Cuotas por encima del máximo del evento ({evento.max_cuota}): {over_limit}")
+
+    bad_conn = [r for r in candidatas if r.get("conector", "").lower() not in VALID_CONNECTORS]
+    if bad_conn:
+        bad_names = sorted({r.get("conector", "") or "(vacío)" for r in bad_conn})
+        motivos.append(f"Conector inválido en tarjetas del evento: {bad_names}")
+
+    wrong_ini: list[str] = []
+    wrong_fin: list[str] = []
+    for r in candidatas:
+        begin = _normalize_to_ar(r.get("fecha_inicio"))
+        end = _normalize_to_ar(r.get("fecha_fin"))
+        nombre = r.get("nombre_regla") or r.get("id_regla") or "?"
+        if event_ini and begin != event_ini:
+            if begin is None:
+                wrong_ini.append(f"{nombre} (sin fecha de inicio)")
+            else:
+                tag = "tarde" if begin > event_ini else "temprano"
+                wrong_ini.append(f"{nombre} (inicia {tag}: {begin.strftime('%d/%m %H:%M')})")
+        if event_fin and end != event_fin:
+            if end is None:
+                wrong_fin.append(f"{nombre} (sin fecha de fin)")
+            else:
+                tag = "tarde" if end > event_fin else "temprano"
+                wrong_fin.append(f"{nombre} (vence {tag}: {end.strftime('%d/%m %H:%M')})")
+    if wrong_ini:
+        motivos.append(
+            f"Fecha/horario de inicio incorrecto — el evento abre "
+            f"{event_ini.strftime('%d/%m/%Y %H:%M')}: {', '.join(wrong_ini)}"
+        )
+    if wrong_fin:
+        motivos.append(
+            f"Fecha/horario de cierre incorrecto — el evento cierra "
+            f"{event_fin.strftime('%d/%m/%Y %H:%M')}: {', '.join(wrong_fin)}"
+        )
+
+    levels = {r.get("nivel_tarjeta", "").lower().strip() for r in candidatas}
+    for firma_id, firma_name in REQUIRED_FIRMAS.items():
+        covered = {
+            r.get("nivel_tarjeta", "").lower().strip() for r in candidatas
+            if str(r.get("id_sistema_pago", "")).strip() == firma_id
+        }
+        if not covered:
+            motivos.append(f"Falta {firma_name} en las tarjetas configuradas para el evento")
+        elif missing := levels - covered:
+            motivos.append(f"{firma_name}: no cubre todos los niveles ({sorted(missing)})")
+
+    return ("A corregir" if motivos else "Ok"), motivos, len(candidatas)
+
+
+async def _get_ventanas_superpuestas(db: AsyncSession, evento: EventoConfig) -> list[Ventana]:
+    """Ventanas de los otros eventos activos que se superponen con este."""
+    ini = _parse_art_dt(evento.fecha_ini_art)
+    fin = _parse_art_dt(evento.fecha_fin_art)
+    if not ini or not fin:
+        return []
+    result = await db.execute(
+        select(Evento.fecha_ini, Evento.fecha_fin).where(
+            Evento.is_active.is_(True), Evento.fecha_ini <= fin, Evento.fecha_fin >= ini
+        )
+    )
+    return [(i, f) for i, f in result.all() if (i, f) != (ini, fin)]
 
 
 async def _run_evento_core(
@@ -1600,9 +1680,7 @@ async def _run_evento_core(
     raw_data = await fetch_all_sellers_parallel(sellers_creds)
 
     evento = request.evento
-    expected = frozenset(evento.cuotas_requeridas)
-    event_ini = _parse_art_dt(evento.fecha_ini_art)
-    event_fin = _parse_art_dt(evento.fecha_fin_art)
+    otras_ventanas = await _get_ventanas_superpuestas(db, evento)
 
     results: list[SellerEventoResult] = []
     all_enriched_flat: list[dict] = []
@@ -1636,158 +1714,20 @@ async def _run_evento_core(
         ]
         all_enriched_flat.extend(enriched)
 
-        # ── Paso 1: reglas _LC con fechas específicas y cuotas altas (9+) ────────
-        # Always-on (sin fecha) y reglas con solo 1,3,6 son base — no cuentan para eventos.
-        lc_all = [
-            r for r in enriched
-            if r.get("nivel_tarjeta", "").lower().strip() in _LC
-        ]
-        lc_active = [
-            r for r in lc_all
-            if r.get("habilitada") == "Sí"
-            and (r.get("fecha_inicio") or r.get("fecha_fin"))
-            and _overlaps_event(r, event_ini, event_fin)
-            and bool(_parse_cuotas_set_str(r.get("cuotas_disponibles")) & _UPPER_CUOTAS)
-        ]
-
-        if not lc_active:
-            results.append(SellerEventoResult(
-                seller_id=seller.seller_id,
-                seller_name=seller.seller_name,
-                estado_general="No configurado",
-                motivos=[],
-                total_rules_evento=0,
-            ))
-            sellers_no_config += 1
-            continue
-
-        # ── Paso 2: chequeos sobre las reglas activas en el evento ────────────
-        motivos: list[str] = []
-
-        union_cuotas = frozenset({
-            int(c) for r in lc_active
-            for c in (r.get("cuotas_disponibles") or "").split(",")
-            if c.strip().isdigit()
-        })
-        max_cuota = evento.max_cuota
-        if not expected.issubset(union_cuotas):
-            results.append(SellerEventoResult(
-                seller_id=seller.seller_id,
-                seller_name=seller.seller_name,
-                estado_general="No configurado",
-                motivos=[],
-                total_rules_evento=len(lc_active),
-            ))
-            sellers_no_config += 1
-            continue
-
-        over_limit = sorted(c for c in union_cuotas if c > max_cuota)
-        if over_limit:
-            motivos.append(
-                f"Cuotas por encima del máximo del evento ({max_cuota}): {over_limit}"
-            )
-
-        bad_conn = [r for r in lc_active if r.get("conector", "").lower() not in VALID_CONNECTORS]
-        if bad_conn:
-            bad_names = sorted({r.get("conector", "") or "(vacío)" for r in bad_conn})
-            motivos.append(f"Conector inválido en tarjetas del evento: {bad_names}")
-
-        # ── Fecha y horario exacto de las reglas ──────────────────────────────
-        # Solo se date-checkean reglas que son candidatas al evento:
-        #   Opción A: al menos una de sus fechas está a ≤2 días del inicio/fin del evento
-        #   Opción B: sus cuotas cubren al menos el 50% de las cuotas requeridas
-        if event_ini or event_fin:
-            _2d = timedelta(days=2)
-            _half_expected = max(1, len(expected) // 2)
-
-            def _is_event_candidate(r: dict) -> bool:
-                r_begin = _normalize_to_ar(r["fecha_inicio"]) if r.get("fecha_inicio") else None
-                r_end   = _normalize_to_ar(r["fecha_fin"])   if r.get("fecha_fin")   else None
-                # Opción B: ≥50% de las cuotas requeridas presentes en la regla
-                rule_cuotas = _parse_cuotas_set_str(r.get("cuotas_disponibles")) & expected
-                if len(rule_cuotas) < _half_expected:
-                    return False
-                # Opción A: al menos una fecha próxima al evento (±2 días)
-                ini_close = (event_ini and r_begin and
-                             abs((r_begin - event_ini).total_seconds()) <= _2d.total_seconds())
-                fin_close = (event_fin and r_end and
-                             abs((r_end - event_fin).total_seconds()) <= _2d.total_seconds())
-                return bool(ini_close or fin_close)
-
-            lc_candidates = [r for r in lc_active if _is_event_candidate(r)]
-
-            if not lc_candidates:
-                results.append(SellerEventoResult(
-                    seller_id=seller.seller_id,
-                    seller_name=seller.seller_name,
-                    estado_general="No configurado",
-                    motivos=[],
-                    total_rules_evento=len(lc_active),
-                ))
-                sellers_no_config += 1
-                continue
-
-            wrong_ini: list[str] = []
-            wrong_fin: list[str] = []
-            for r in lc_candidates:
-                r_begin = _normalize_to_ar(r.get("fecha_inicio")) if r.get("fecha_inicio") else None
-                r_end   = _normalize_to_ar(r.get("fecha_fin"))   if r.get("fecha_fin")   else None
-                nombre  = r.get("nombre_regla") or r.get("id_regla") or "?"
-
-                if event_ini:
-                    if r_begin is None:
-                        wrong_ini.append(f"{nombre} (sin fecha de inicio)")
-                    elif r_begin != event_ini:
-                        tag = "tarde" if r_begin > event_ini else "temprano"
-                        wrong_ini.append(f"{nombre} (inicia {tag}: {r_begin.strftime('%d/%m %H:%M')})")
-
-                if event_fin:
-                    if r_end is None:
-                        wrong_fin.append(f"{nombre} (sin fecha de fin)")
-                    elif r_end != event_fin:
-                        tag = "tarde" if r_end > event_fin else "temprano"
-                        wrong_fin.append(f"{nombre} (vence {tag}: {r_end.strftime('%d/%m %H:%M')})")
-
-            if wrong_ini:
-                motivos.append(
-                    f"Fecha/horario de inicio incorrecto — el evento abre "
-                    f"{event_ini.strftime('%d/%m/%Y %H:%M')}: {', '.join(wrong_ini)}"
-                )
-            if wrong_fin:
-                motivos.append(
-                    f"Fecha/horario de cierre incorrecto — el evento cierra "
-                    f"{event_fin.strftime('%d/%m/%Y %H:%M')}: {', '.join(wrong_fin)}"
-                )
-
-        levels_activos = {r.get("nivel_tarjeta", "").lower().strip() for r in lc_active}
-        for firma_id, firma_name in REQUIRED_FIRMAS.items():
-            firma_rules = [
-                r for r in lc_active
-                if str(r.get("id_sistema_pago", "")).strip() == firma_id
-            ]
-            if not firma_rules:
-                motivos.append(f"Falta {firma_name} en las tarjetas configuradas para el evento")
-            else:
-                covered = {r.get("nivel_tarjeta", "").lower().strip() for r in firma_rules}
-                missing_levels = levels_activos - covered
-                if missing_levels:
-                    motivos.append(f"{firma_name}: no cubre todos los niveles ({sorted(missing_levels)})")
-
-        motivos = list(dict.fromkeys(motivos))
-
-        if motivos:
-            estado_general = "A corregir"
+        estado_general, motivos, n_reglas = evaluate_evento_seller(enriched, evento, otras_ventanas)
+        if estado_general == "Ok":
+            sellers_ok += 1
+        elif estado_general == "A corregir":
             sellers_a_corregir += 1
         else:
-            estado_general = "Ok"
-            sellers_ok += 1
+            sellers_no_config += 1
 
         results.append(SellerEventoResult(
             seller_id=seller.seller_id,
             seller_name=seller.seller_name,
             estado_general=estado_general,
             motivos=motivos,
-            total_rules_evento=len(lc_active),
+            total_rules_evento=n_reglas,
         ))
 
     duration = (datetime.now(timezone.utc) - started_at).total_seconds()

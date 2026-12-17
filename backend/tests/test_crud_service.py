@@ -283,8 +283,8 @@ class TestCheckCuotaGroup:
         estado, _ = check_cuota_group(rules, _LC, frozenset({1, 3, 6}), "6c")
         assert estado == "No configurado"
 
-    def test_disabled_rule_with_correct_cuotas_returns_a_corregir(self):
-        # Regla con cuotas correctas pero deshabilitada → "A corregir"
+    def test_disabled_rules_return_no_configurado(self):
+        # Una regla deshabilitada se trata como si no existiera
         rules = [
             make_enriched_rule(
                 habilitada="No",
@@ -298,8 +298,8 @@ class TestCheckCuotaGroup:
             ),
         ]
         estado, motivos = check_cuota_group(rules, _LC, frozenset({1, 3, 6}), "6c")
-        assert estado == "A corregir"
-        assert len(motivos) > 0
+        assert estado == "No configurado"
+        assert motivos == []
 
     def test_missing_visa_firma_returns_a_corregir(self):
         rules = [make_enriched_rule(

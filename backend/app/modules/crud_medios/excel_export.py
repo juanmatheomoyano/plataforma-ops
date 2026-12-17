@@ -35,16 +35,12 @@ C = {
 }
 
 VALIDATION_FILLS = {
-    "Ok (vigente)":    PatternFill("solid", start_color="E2EFDA"),
-    "Ok (programado)": PatternFill("solid", start_color="DDEBF7"),
-    "Ok (inactiva)":   PatternFill("solid", start_color="F2F2F2"),
+    "Ok":              PatternFill("solid", start_color="E2EFDA"),
     "A corregir":      PatternFill("solid", start_color="FFE0E0"),
     "No configurado":  PatternFill("solid", start_color="FFFFFF"),
 }
 VALIDATION_FONTS = {
-    "Ok (vigente)":    Font(name="Arial", size=9, bold=True, color="375623"),
-    "Ok (programado)": Font(name="Arial", size=9, bold=True, color="1F4E79"),
-    "Ok (inactiva)":   Font(name="Arial", size=9, color="888888"),
+    "Ok":              Font(name="Arial", size=9, bold=True, color="375623"),
     "A corregir":      Font(name="Arial", size=9, bold=True, color="C00000"),
     "No configurado":  Font(name="Arial", size=9, color="AAAAAA"),
 }
@@ -79,9 +75,7 @@ COL_WIDTHS = {
     "Vigentes hoy": 16, "Firmas": 32, "Max cuotas activas": 20,
     "Conectores": 28, "Emisores": 44,
     "Tarjetas en 1 pago": 22, "Tarjetas en 6 cuotas": 22,
-    "Tarjetas en 9 cuotas": 22, "Tarjetas en 12 cuotas": 22,
-    "Tarjetas en 18 cuotas": 22, "Tarjetas en 24 cuotas": 22,
-    "Motivo": 80,
+    "Motivos generales": 80, "Motivos eventos": 80,
     # Evento
     "Estado evento": 22, "Motivos evento": 80, "Reglas evento": 16,
 }
@@ -97,14 +91,6 @@ PAGOS_COLS = [
     "servicio_cuotas", "interes_externo", "valor_minimo",
     "canales_venta", "pais", "antifraude",
 ]
-
-DASHBOARD_COLS = (
-    ["Seller", "Seller ID",
-     "Tarjetas totales", "Tarjetas activas", "Tarjetas inactivas",
-     "Vigentes hoy", "Firmas", "Max cuotas activas", "Conectores", "Emisores"]
-    + [cfg[0] for cfg in CUOTA_CONFIGS]
-    + ["Motivo"]
-)
 
 ERRORES_COLS = ["vendedor", "cuenta", "error", "fecha"]
 
@@ -146,7 +132,11 @@ def _write_data_rows(ws, columns: list[str], rows: list[dict],
         base_fill = C["fila_par"] if r_idx % 2 == 0 else None
         for c_idx, col_name in enumerate(columns, 1):
             val = row_dict.get(col_name, "")
-            val = "" if val is None else str(val)
+            # Los números se escriben como número para poder sumarlos y filtrarlos en Excel
+            if val is None:
+                val = ""
+            elif not isinstance(val, (int, float)) or isinstance(val, bool):
+                val = str(val)
             cell = ws.cell(row=r_idx, column=c_idx, value=val)
             cell.border = _BORDE
             if col_name in vc:
@@ -177,7 +167,11 @@ def _write_pagos_sheet(wb, all_rows: list[dict]):
 def _write_dashboard_sheet(wb, dashboards: list[SellerDashboard],
                            grupos_seleccionados: list[str] | None = None,
                            evento_resultados: list[dict] | None = None):
-    grupos_cols = grupos_seleccionados if grupos_seleccionados is not None else [cfg[0] for cfg in CUOTA_CONFIGS]
+    # Ignora grupos que ya no existen: las apps sin actualizar todavía envían 9/12/18/24 cuotas
+    grupos_cols = [
+        cfg[0] for cfg in CUOTA_CONFIGS
+        if grupos_seleccionados is None or cfg[0] in grupos_seleccionados
+    ]
     evento_names = [e["nombre"] for e in (evento_resultados or [])]
     evento_maps  = {e["nombre"]: e.get("result_map", {}) for e in (evento_resultados or [])}
     evento_motivos_maps = {e["nombre"]: e.get("motivos_map", {}) for e in (evento_resultados or [])}
@@ -188,7 +182,8 @@ def _write_dashboard_sheet(wb, dashboards: list[SellerDashboard],
          "Vigentes hoy", "Firmas", "Max cuotas activas", "Conectores", "Emisores"]
         + grupos_cols
         + evento_names
-        + ["Motivo"]
+        + ["Motivos generales"]
+        + (["Motivos eventos"] if evento_names else [])
     )
 
     ws = wb.create_sheet("DASHBOARD_VENDEDORES")
@@ -207,18 +202,21 @@ def _write_dashboard_sheet(wb, dashboards: list[SellerDashboard],
             "Max cuotas activas": d.max_cuotas_activas,
             "Conectores":         ", ".join(d.conectores),
             "Emisores":           ", ".join(d.emisores),
-            "Motivo":             d.motivos_all,
+            "Motivos generales":  " | ".join(
+                m for g in grupos_cols if g in d.grupos for m in d.grupos[g].motivos
+            ),
         }
         for col_name in grupos_cols:
             grupo = d.grupos.get(col_name)
-            row[col_name] = grupo.estado if grupo else "No configurado"
-        evento_motivos_parts: list[str] = []
+            estado = grupo.estado if grupo else "No configurado"
+            row[col_name] = "Ok" if estado == "Ok (vigente)" else estado
         for nombre in evento_names:
             row[nombre] = evento_maps[nombre].get(d.seller_id, "No configurado")
-            for m in evento_motivos_maps[nombre].get(d.seller_id, []):
-                evento_motivos_parts.append(f"[{nombre}] {m}")
-        if evento_motivos_parts:
-            row["Motivo"] = " | ".join(filter(None, [d.motivos_all] + evento_motivos_parts))
+        row["Motivos eventos"] = " | ".join(
+            f"[{nombre}] {m}"
+            for nombre in evento_names
+            for m in evento_motivos_maps[nombre].get(d.seller_id, [])
+        )
         rows.append(row)
 
     _write_data_rows(ws, dynamic_cols, rows,
@@ -363,7 +361,7 @@ def _write_validacion_evento_sheet(wb, results_by_seller: list[dict]):
             "Seller":         r.get("seller_name", ""),
             "Seller ID":      r.get("seller_id", ""),
             "Estado evento":  r.get("estado_general", ""),
-            "Reglas evento":  str(r.get("total_rules_evento") or 0),
+            "Reglas evento":  r.get("total_rules_evento") or 0,
             "Motivos evento": " | ".join(r.get("motivos") or []),
         })
 
