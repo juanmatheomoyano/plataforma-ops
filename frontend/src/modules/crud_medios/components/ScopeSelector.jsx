@@ -10,7 +10,15 @@ const MODES = [
   { value: "lista", label: "Lista de sellers" },
 ]
 
+/**
+ * onChange recibe los seller_id elegidos. Dos casos especiales:
+ *   []   → todos los sellers activos (solo en el modo "todos")
+ *   null → falta elegir: la pantalla no debe ejecutar. Nunca enviar [] acá,
+ *          porque el backend lo interpreta como "todos".
+ */
 export function ScopeSelector({ onChange }) {
+  const emit = (ids) => onChange(ids.length > 0 ? ids : null)
+
   const [sellers, setSellers] = useState([])
   const [mode, setMode] = useState("todos")
   const [selected, setSelected] = useState([])
@@ -32,14 +40,7 @@ export function ScopeSelector({ onChange }) {
   }, [])
 
   useEffect(() => {
-    if (mode === "todos") {
-      onChange([])
-    } else if (mode === "analista") {
-      // scope se actualiza al seleccionar analista
-      onChange([])
-    } else {
-      onChange(selected.map((s) => s.seller_id))
-    }
+    onChange(mode === "todos" ? [] : null)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- limpia la selección al cambiar de modo
     setSelected([])
     setSelectedAnalista("")
@@ -48,14 +49,10 @@ export function ScopeSelector({ onChange }) {
 
   function handleAnalistaChange(analista) {
     setSelectedAnalista(analista)
-    if (!analista) {
-      onChange([])
-      return
-    }
     const ids = sellers
       .filter((s) => s.analista === analista)
       .map((s) => s.seller_id)
-    onChange(ids)
+    emit(ids)
   }
 
   function toggleSeller(seller) {
@@ -70,14 +67,14 @@ export function ScopeSelector({ onChange }) {
         ? selected.filter((s) => s.seller_id !== seller.seller_id)
         : [...selected, seller]
       setSelected(next)
-      onChange(next.map((s) => s.seller_id))
+      emit(next.map((s) => s.seller_id))
     }
   }
 
   function removeChip(sellerId) {
     const next = selected.filter((s) => s.seller_id !== sellerId)
     setSelected(next)
-    onChange(next.map((s) => s.seller_id))
+    emit(next.map((s) => s.seller_id))
   }
 
   const filtered = sellers.filter(
@@ -189,7 +186,7 @@ export function ScopeSelector({ onChange }) {
             <div className="mb-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-xs text-foreground">
                 {selected[0].seller_name}
-                <button onClick={() => { setSelected([]); onChange([]) }} className="hover:text-red-400">
+                <button onClick={() => { setSelected([]); onChange(null) }} className="hover:text-red-400">
                   <X className="h-3 w-3" />
                 </button>
               </span>

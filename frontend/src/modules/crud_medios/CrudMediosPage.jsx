@@ -106,7 +106,8 @@ export default function CrudMediosPage() {
   const canRunReal = hasRole(WRITE_ROLES)
   const canSimulate = hasRole(SIMULATE_ROLES)
 
-  const [sellerIds, setSellerIds] = useState([])
+  const [sellerIds, setSellerIds] = useState([]) // [] = todos, null = falta elegir
+  const [resultScope, setResultScope] = useState({ seller_ids: [] })
   const [filtros, setFiltros] = useState(EMPTY_FILTROS)
   const [opConfig, setOpConfig] = useState({
     operacion: null,
@@ -130,6 +131,7 @@ export default function CrudMediosPage() {
 
   const canExecute =
     !!opConfig.operacion &&
+    sellerIds !== null &&
     (!isRealWriteOp || canRunReal) &&
     !loading
 
@@ -147,6 +149,7 @@ export default function CrudMediosPage() {
     setLoading(true)
     setResult(null)
     setExecError(null)
+    setResultScope({ seller_ids: sellerIds })
 
     const body = {
       operacion: opConfig.operacion,
@@ -398,6 +401,12 @@ export default function CrudMediosPage() {
             </div>
           )}
 
+          {opConfig.operacion && sellerIds === null && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              Elegí al menos un seller o analista para poder ejecutar.
+            </div>
+          )}
+
           <Card className="border-border bg-card p-5">
             <ExecutionPanel
               canExecute={canExecute}
@@ -452,7 +461,7 @@ export default function CrudMediosPage() {
                 rows={result.rows}
                 dashboard={result.dashboard}
                 operacion={opConfig.operacion}
-                scope={{ seller_ids: sellerIds }}
+                scope={resultScope}
                 filtros={buildFiltrosPayload(filtros)}
                 selectedGrupos={selectedGrupos}
                 eventoColumns={eventoColumns}

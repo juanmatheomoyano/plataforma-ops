@@ -32,6 +32,7 @@ export function CrearEventoPanel({ onCreado }) {
   function validate() {
     if (!form.nombre.trim()) return "Ingresá un nombre para el evento"
     if (!form.max_cuota) return "Seleccioná el nivel de cuotas"
+    if (sellerIds === null) return "Elegí al menos un seller, o usá \"Todos los sellers activos\""
     if (!form.fecha_ini_date) return "Ingresá la fecha de inicio"
     if (!form.fecha_fin_date) return "Ingresá la fecha de fin"
     if (form.fecha_ini_date > form.fecha_fin_date) return "La fecha de inicio debe ser antes que el fin"
