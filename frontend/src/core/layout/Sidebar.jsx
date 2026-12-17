@@ -82,7 +82,7 @@ export function Sidebar() {
     {
       title: "Automatización",
       items: [
-        ...(hasRole(["admin", "supervisor", "administrativo"])
+        ...(hasRole(["admin", "supervisor", "analista"])
           ? [{ to: "/payway", label: "Payway", Icon: ShieldCheck }]
           : []),
       ],

@@ -5,15 +5,15 @@ import DashboardLegacy from "./DashboardLegacy"
 /**
  * Router de dashboards por rol.
  *
- *  Owner/Admin (v2 owner+admin · legacy admin+supervisor)
+ *  Admin y supervisor
  *    → DashboardOwner con KPIs BaproAR + charts Recharts.
  *
- *  El resto (analista/viewer · v2 categorías/catálogo/activación/administrativo)
+ *  El resto (analista y viewer)
  *    → DashboardLegacy — se irá reemplazando en v2.0.2+ con dashboards específicos.
  */
 export default function Dashboard() {
   const { user, hasRole } = useAuth()
-  if (hasRole(["admin", "supervisor", "owner"])) {
+  if (hasRole(["admin", "supervisor"])) {
     return <DashboardOwner user={user} />
   }
   return <DashboardLegacy />

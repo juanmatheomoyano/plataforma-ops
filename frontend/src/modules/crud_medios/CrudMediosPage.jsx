@@ -23,7 +23,7 @@ import { ResultsTable } from "./components/ResultsTable"
 import { ScopeSelector } from "./components/ScopeSelector"
 import { PageContainer, PageHeader } from "@/components/PageHeader"
 
-const WRITE_ROLES = ["admin", "supervisor"]
+const WRITE_ROLES = ["admin"] // igual que _WRITE_ROLES del backend
 
 const EMPTY_CREATE = {
   rule_name_prefix: "",
@@ -391,7 +391,7 @@ export default function CrudMediosPage() {
 
           {isRealWriteOp && !canRunReal && (
             <div className="rounded-lg border border-amber-800 bg-amber-950/40 px-4 py-3 text-sm text-amber-300">
-              Solo <strong>admin</strong> o <strong>analista senior</strong> pueden ejecutar operaciones reales. Podés usar Dry Run.
+              Solo <strong>admin</strong> puede ejecutar operaciones reales. Podés usar Dry Run.
             </div>
           )}
 

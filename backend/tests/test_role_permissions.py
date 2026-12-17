@@ -10,8 +10,9 @@ Convención:
 Sin este test, un rename de rol o un cambio en `require_role` puede romper
 autorización sin que nadie se dé cuenta.
 """
+import asyncio
 import uuid
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +20,9 @@ from fastapi.testclient import TestClient
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.main import app
-from app.modules.auth.models import UserRole
+from app.modules.auth.models import User, UserRole
+from app.modules.users.schemas import UserUpdate
+from app.modules.users.service import update_user
 
 
 ROLES = ["admin", "supervisor", "analista", "viewer"]
@@ -106,6 +109,44 @@ MATRIX = [
     # ── CRUD MEDIOS ────────────────────────────────────────────────────────
     ("POST", "/api/crud-medios/cleanup", None, {
         "admin": "ok", "supervisor": "deny", "analista": "deny", "viewer": "deny"}),
+    ("POST", "/api/crud-medios/execute", {"operacion": "D", "dry_run": False}, {
+        "admin": "ok", "supervisor": "deny", "analista": "deny", "viewer": "deny"}),
+    ("POST", "/api/crud-medios/execute-async", {"operacion": "D", "dry_run": False}, {
+        "admin": "ok", "supervisor": "deny", "analista": "deny", "viewer": "deny"}),
+    ("POST", "/api/crud-medios/execute", {"operacion": "D", "dry_run": True}, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "ok"}),
+
+    # ── EVENTOS ────────────────────────────────────────────────────────────
+    ("GET", "/api/eventos/", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("GET", "/api/eventos/vigentes", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "ok"}),
+    ("POST", "/api/eventos/", {}, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("PUT", f"/api/eventos/{UUID_PLACEHOLDER}", {}, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("PATCH", f"/api/eventos/{UUID_PLACEHOLDER}/toggle-active", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("DELETE", f"/api/eventos/{UUID_PLACEHOLDER}", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+
+    # ── DASHBOARD, PAYWAY Y AUDITORÍA ──────────────────────────────────────
+    ("GET", "/api/dashboard/summary", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "deny", "viewer": "deny"}),
+    ("GET", "/api/payway/estados", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("POST", "/api/payway/validate", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("POST", "/api/payway/reports/generate", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("GET", f"/api/payway/jobs/{UUID_PLACEHOLDER}", None, {
+        "admin": "ok", "supervisor": "ok", "analista": "ok", "viewer": "deny"}),
+    ("GET", "/api/auditoria", None, {
+        "admin": "ok", "supervisor": "deny", "analista": "deny", "viewer": "deny"}),
+    ("GET", "/api/auditoria/actions", None, {
+        "admin": "ok", "supervisor": "deny", "analista": "deny", "viewer": "deny"}),
+    ("GET", "/api/auditoria/export.csv", None, {
+        "admin": "ok", "supervisor": "deny", "analista": "deny", "viewer": "deny"}),
 ]
 
 
@@ -135,3 +176,15 @@ def test_no_auth_returns_401(client):
     app.dependency_overrides.pop(get_current_user, None)
     resp = client.get("/api/users")
     assert resp.status_code in (401, 403), f"Sin auth debería 401/403, got {resp.status_code}"
+
+
+@pytest.mark.parametrize("nuevo,esperado", [
+    ("supervisor", ["admin"]),         # cambia → se alinean los roles v2
+    ("analista", ["administrativo"]),  # no cambia → se respetan los cargados a mano
+])
+def test_cambiar_rol_sincroniza_roles(nuevo, esperado):
+    user = User(role=UserRole.analista, roles=["administrativo"])
+    db = AsyncMock()
+    db.execute.return_value = MagicMock(scalar_one_or_none=MagicMock(return_value=user))
+    asyncio.run(update_user(uuid.uuid4(), UserUpdate(role=nuevo), db))
+    assert user.role.value == nuevo and user.roles == esperado

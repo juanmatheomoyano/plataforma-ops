@@ -94,7 +94,7 @@ export default function App() {
               <Route
                 path="payway"
                 element={
-                  <RoleRoute roles={["admin", "supervisor", "administrativo"]}>
+                  <RoleRoute roles={["admin", "supervisor", "analista"]}>
                     <PaywayPage />
                   </RoleRoute>
                 }

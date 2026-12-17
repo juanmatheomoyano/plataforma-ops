@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import os
 
 from app.core.security import hash_password, verify_password
-from app.modules.auth.models import RefreshToken, User, UserRole
+from app.modules.auth.models import LEGACY_ROLE_MAPPING, RefreshToken, User, UserRole
 
 DEFAULT_INITIAL_PASSWORD = os.getenv("DEFAULT_INITIAL_PASSWORD", "ChangeMe.2026")
 
@@ -53,9 +53,19 @@ async def create_user(data: UserCreate, db: AsyncSession) -> User:
     return user
 
 
+def _set_role(user: User, role: UserRole) -> None:
+    """Cambia el rol y alinea `roles` (v2). Si el rol no cambia, respeta los `roles` cargados."""
+    if user.role != role:
+        user.role = role
+        user.roles = list(LEGACY_ROLE_MAPPING[role.value])
+
+
 async def update_user(user_id: uuid.UUID, data: UserUpdate, db: AsyncSession) -> User:
     user = await get_user_by_id(user_id, db)
-    for field, value in data.model_dump(exclude_none=True).items():
+    changes = data.model_dump(exclude_none=True)
+    if role := changes.pop("role", None):
+        _set_role(user, role)
+    for field, value in changes.items():
         setattr(user, field, value)
     try:
         await db.commit()
@@ -178,7 +188,7 @@ async def import_update_users(
                 if full_name is not None:
                     existing.full_name = full_name
                 if role:
-                    existing.role = UserRole(role)
+                    _set_role(existing, UserRole(role))
                 existing.is_active = is_active
                 try:
                     await db.commit()

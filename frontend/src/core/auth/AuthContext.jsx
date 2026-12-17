@@ -41,14 +41,10 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  // v2.0 · match any-overlap contra roles v2 y también rol legacy.
-  // Un `hasRole(["admin"])` sigue funcionando para users con rol único.
+  // Mismo criterio que `require_role` del backend: autoriza el rol único (`user.role`).
+  // Los roles v2 todavía no dan permisos; usarlos acá muestra pantallas que responden 403.
   const hasRole = useCallback(
-    (requested) => {
-      if (!user) return false
-      const userRoles = user.effective_roles ?? user.roles ?? [user.role]
-      return requested.some((r) => userRoles.includes(r))
-    },
+    (requested) => !!user && requested.includes(user.role),
     [user]
   )
 
