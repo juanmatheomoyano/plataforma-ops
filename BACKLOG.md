@@ -930,7 +930,7 @@ Los analistas necesitan poder identificar y corregir reglas con configuración i
 ### HU-61 `[propuesta]`
 **Como** admin, **quiero** que un scope vacío no signifique "todos los sellers", **para** no ejecutar una operación real sobre todos por error.
 
-- Prioridad: 🔴 Crítica · Tamaño: S · Estado: 📋 Backlog
+- Prioridad: 🔴 Crítica · Tamaño: S · Estado: ✅ v2.3.0
 
 **Notas:** Con "Seller específico" o "Lista de sellers" y nadie elegido, se envía `seller_ids: []`, que el backend interpreta como todos. `ScopeSelector.jsx`.
 

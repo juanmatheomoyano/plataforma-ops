@@ -5,13 +5,14 @@ Formato: [versión] — fecha — descripción
 
 ---
 
-## [2.3.0] — Sin publicar — Acuerdos de la mesa de cuotas, sesiones, roles y linters
+## [2.3.0] — 2026-12-17 — Acuerdos de la mesa de cuotas, sesiones, roles y linters
 
 ### CRUD Medios de Pago — Validación
 - Los grupos fijos pasan a ser solo **1 pago** y **6 cuotas**. Las cuotas de 9 a 24 se validan con un evento
 - Tres estados: **Ok**, **A corregir** y **No configurado**. Las reglas deshabilitadas o vencidas no cuentan; las programadas a futuro quedan "A corregir" con su fecha de inicio
 - La vigencia se calcula con fecha y hora argentina. Antes usaba el día en UTC y después de las 21 h daba mal el estado y el máximo de cuotas
 - Nuevo filtro en pantalla: **Más de 6 cuotas activas**
+- **Fix crítico:** con "Por analista", "Seller específico" o "Lista de sellers" sin nadie elegido, la operación corría sobre todos los sellers. Ahora no se puede ejecutar hasta elegir
 - Excel: los números se exportan como números, y "Motivo" se divide en "Motivos generales" y "Motivos eventos"
 
 ### Eventos
