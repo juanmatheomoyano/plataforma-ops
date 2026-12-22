@@ -178,6 +178,19 @@ def test_evento_regla_que_arranca_cerca_sigue_siendo_error():
     assert estado == "A corregir" and "inicio incorrecto" in motivos[0]
 
 
+def test_evento_solo_con_cuotas_de_mas_es_a_corregir():
+    solo_24 = reglas_evento(FIN_BF, cuotas="24")
+    estado, motivos, _ = evaluate_evento_seller(solo_24, evento(FIN_BF, 18))
+    assert estado == "A corregir" and "máximo" in motivos[0]
+
+
+def test_evento_regla_sin_level_avisa_que_falta_declararlo():
+    rules = [r for r in reglas_evento(FIN_BF) if r["id_sistema_pago"] == "2"]
+    sin_level = dict(rules[0], id_sistema_pago="4", nivel_tarjeta="")
+    estado, motivos, _ = evaluate_evento_seller(rules + [sin_level], evento(FIN_BF))
+    assert estado == "A corregir" and "no tienen level declarado" in motivos[0]
+
+
 def test_evento_supera_maximo():
     estado, motivos, _ = evaluate_evento_seller(reglas_evento(FIN_BF), evento(FIN_BF, 12))
     assert estado == "A corregir" and "máximo" in motivos[0]

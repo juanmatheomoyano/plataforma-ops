@@ -1570,7 +1570,13 @@ def evaluate_evento_seller(
     union_cuotas = frozenset().union(
         *(_parse_cuotas_set_str(r.get("cuotas_disponibles")) for r in activas)
     )
+    over_limit = sorted(c for c in union_cuotas if c > evento.max_cuota)
     if not activas or not expected.issubset(union_cuotas):
+        if over_limit:
+            # No arma el evento, pero ofrece más cuotas que el máximo durante el evento
+            return "A corregir", [
+                f"Cuotas por encima del máximo del evento ({evento.max_cuota}): {over_limit}"
+            ], len(activas)
         return "No configurado", [], len(activas)
 
     # Candidata al evento: ventana exacta, o bien ≥50% de las cuotas requeridas
@@ -1598,7 +1604,6 @@ def evaluate_evento_seller(
 
     motivos: list[str] = []
 
-    over_limit = sorted(c for c in union_cuotas if c > evento.max_cuota)
     if over_limit:
         motivos.append(f"Cuotas por encima del máximo del evento ({evento.max_cuota}): {over_limit}")
 
@@ -1643,7 +1648,21 @@ def evaluate_evento_seller(
             if str(r.get("id_sistema_pago", "")).strip() == firma_id
         }
         if not covered:
-            motivos.append(f"Falta {firma_name} en las tarjetas configuradas para el evento")
+            sin_level = any(
+                str(r.get("id_sistema_pago", "")).strip() == firma_id
+                and not (r.get("nivel_tarjeta") or "").strip()
+                and r.get("habilitada") == "Sí"
+                and _overlaps_event(r, event_ini, event_fin)
+                and _parse_cuotas_set_str(r.get("cuotas_disponibles")) & _UPPER_CUOTAS
+                for r in enriched
+            )
+            if sin_level:
+                motivos.append(
+                    f"{firma_name}: las reglas del evento no tienen level declarado "
+                    f"(solo 1 pago puede ir sin level; cargar una regla por level)"
+                )
+            else:
+                motivos.append(f"Falta {firma_name} en las tarjetas configuradas para el evento")
         elif missing := levels - covered:
             motivos.append(f"{firma_name}: no cubre todos los niveles ({sorted(missing)})")
 
