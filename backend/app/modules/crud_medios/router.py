@@ -26,7 +26,9 @@ from .schemas import (
     SellerScopeOut,
 )
 from .service import (
+    cargar_eventos_para_export,
     cleanup_old_operations,
+    completar_motivos_eventos,
     fetch_enriched_for_export,
     get_active_sellers,
     run_crud_operation,
@@ -262,13 +264,23 @@ async def export_excel(
     t0 = _time.monotonic()
 
     scope_ids = body.scope.seller_ids or None
-    all_enriched, dashboards, error_rows = await fetch_enriched_for_export(db, scope_ids, body.filtros)
+    reglas_por_seller: dict[str, list[dict]] = {}
+    all_enriched, dashboards, error_rows = await fetch_enriched_for_export(
+        db, scope_ids, body.filtros, reglas_por_seller
+    )
 
     elapsed = _time.monotonic() - t0
     evento_resultados = [
-        {"nombre": e.nombre, "result_map": e.result_map, "motivos_map": e.motivos_map}
+        {"nombre": e.nombre, "result_map": e.result_map, "motivos_map": dict(e.motivos_map)}
         for e in body.evento_resultados
     ]
+    # Las apps viejas no mandan los motivos de eventos: se recalculan acá
+    if any(
+        estado == "A corregir" and not e["motivos_map"].get(sid)
+        for e in evento_resultados for sid, estado in e["result_map"].items()
+    ):
+        eventos = await cargar_eventos_para_export(db, [e["nombre"] for e in evento_resultados])
+        completar_motivos_eventos(evento_resultados, reglas_por_seller, eventos)
     xlsx_bytes = build_excel(
         all_enriched, dashboards, error_rows, elapsed,
         grupos_seleccionados=body.grupos_seleccionados,

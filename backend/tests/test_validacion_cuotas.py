@@ -15,6 +15,7 @@ from app.modules.crud_medios.service import (
     build_seller_dashboard,
     check_1pago_group,
     check_cuota_group,
+    completar_motivos_eventos,
     evaluate_evento_seller,
 )
 
@@ -167,6 +168,28 @@ def test_evento_regla_de_mes_entero_no_genera_falso_nivel():
 def test_evento_supera_maximo():
     estado, motivos, _ = evaluate_evento_seller(reglas_evento(FIN_BF), evento(FIN_BF, 12))
     assert estado == "A corregir" and "máximo" in motivos[0]
+
+
+def test_export_completa_motivos_que_la_app_vieja_no_manda():
+    tarde = reglas_evento(FIN_BF, ini="2026-11-27T00:01:00")
+    resultados = [{
+        "nombre": "E",
+        "result_map": {"s1": "A corregir", "s2": "A corregir", "s3": "Ok"},
+        "motivos_map": {"s2": ["motivo que mandó la app"]},
+    }]
+    reglas = {"s1": tarde, "s2": tarde, "s3": reglas_evento(FIN_BF)}
+    n = completar_motivos_eventos(resultados, reglas, {"E": (evento(FIN_BF), [])})
+    motivos = resultados[0]["motivos_map"]
+    assert n == 1
+    assert "inicio incorrecto" in motivos["s1"][0]
+    assert motivos["s2"] == ["motivo que mandó la app"]
+    assert "s3" not in motivos
+
+
+def test_export_sin_evento_en_la_base_no_inventa_motivos():
+    resultados = [{"nombre": "Borrado", "result_map": {"s1": "A corregir"}}]
+    assert completar_motivos_eventos(resultados, {"s1": grupo()}, {}) == 0
+    assert resultados[0].get("motivos_map", {}) == {}
 
 
 # ── Excel ────────────────────────────────────────────────────────────────────

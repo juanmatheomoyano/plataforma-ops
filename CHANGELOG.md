@@ -5,6 +5,12 @@ Formato: [versión] — fecha — descripción
 
 ---
 
+## [Backend] — 2026-12-22 — Motivos de eventos en el Excel
+
+- **Fix:** la columna "Motivos eventos" del Excel salía vacía cuando el export venía de una app 2.1.8 o anterior, que no manda los motivos. Ahora el servidor los recalcula para los sellers "A corregir" que llegan sin motivo. No hace falta actualizar la app
+
+---
+
 ## [2.3.0] — 2026-12-17 — Acuerdos de la mesa de cuotas, sesiones, roles y linters
 
 ### CRUD Medios de Pago — Validación

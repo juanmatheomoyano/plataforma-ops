@@ -1414,10 +1414,12 @@ async def fetch_enriched_for_export(
     db: AsyncSession,
     scope_ids: list[str] | None,
     filtros: FiltrosRequest | None = None,
+    reglas_por_seller: dict[str, list[dict]] | None = None,
 ) -> tuple[list[dict], list[SellerDashboard], list[dict]]:
     """
     Devuelve (all_enriched_rows, dashboards, error_rows) para generación de Excel.
     Si filtros tiene valores activos, solo se incluyen las reglas que los cumplen.
+    Si se pasa reglas_por_seller, se llena con todas las reglas de cada seller, sin filtrar.
     """
     sellers = await get_active_sellers(db, scope_ids if scope_ids else None)
 
@@ -1449,6 +1451,8 @@ async def fetch_enriched_for_export(
             parse_rule_enriched(seller.seller_id, seller.seller_name, r)
             for r in all_rules
         ]
+        if reglas_por_seller is not None:
+            reglas_por_seller[seller.seller_id] = all_enriched_seller
         if all_enriched_seller:
             dashboards.append(
                 build_seller_dashboard(seller.seller_id, seller.seller_name, all_enriched_seller)
@@ -1654,6 +1658,66 @@ async def _get_ventanas_superpuestas(db: AsyncSession, evento: EventoConfig) -> 
         )
     )
     return [(i, f) for i, f in result.all() if (i, f) != (ini, fin)]
+
+
+def completar_motivos_eventos(
+    evento_resultados: list[dict],
+    reglas_por_seller: dict[str, list[dict]],
+    eventos: dict[str, tuple[EventoConfig, list[Ventana]]],
+) -> int:
+    """
+    Completa los motivos de los sellers "A corregir" que llegaron sin motivo.
+    Las apps 2.1.8 o anteriores mandan solo el estado del evento, y sin esto
+    la columna "Motivos eventos" del Excel queda vacía. Devuelve cuántos completó.
+    """
+    completados = 0
+    for e in evento_resultados:
+        config = eventos.get(e["nombre"])
+        if not config:
+            continue
+        evento, otras = config
+        motivos_map = e.setdefault("motivos_map", {})
+        for seller_id, estado in e.get("result_map", {}).items():
+            if estado != "A corregir" or motivos_map.get(seller_id):
+                continue
+            reglas = reglas_por_seller.get(seller_id)
+            if not reglas:
+                continue
+            _, motivos, _ = evaluate_evento_seller(reglas, evento, otras)
+            if motivos:
+                motivos_map[seller_id] = motivos
+                completados += 1
+    return completados
+
+
+def _to_art_str(dt: datetime) -> str:
+    return dt.astimezone(AR_TZ).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+async def cargar_eventos_para_export(
+    db: AsyncSession, nombres: list[str]
+) -> dict[str, tuple[EventoConfig, list[Ventana]]]:
+    """Busca los eventos activos por nombre y arma su configuración de validación."""
+    if not nombres:
+        return {}
+    result = await db.execute(
+        select(Evento)
+        .where(Evento.is_active.is_(True), Evento.nombre.in_(nombres))
+        .order_by(Evento.created_at.desc())
+    )
+    eventos: dict[str, tuple[EventoConfig, list[Ventana]]] = {}
+    for ev in result.scalars().all():
+        if ev.nombre in eventos:
+            continue  # si hay dos con el mismo nombre, vale el más nuevo
+        config = EventoConfig(
+            nombre=ev.nombre,
+            cuotas_requeridas=list(ev.cuotas_requeridas or []),
+            max_cuota=ev.max_cuota,
+            fecha_ini_art=_to_art_str(ev.fecha_ini),
+            fecha_fin_art=_to_art_str(ev.fecha_fin),
+        )
+        eventos[ev.nombre] = (config, await _get_ventanas_superpuestas(db, config))
+    return eventos
 
 
 async def _run_evento_core(
