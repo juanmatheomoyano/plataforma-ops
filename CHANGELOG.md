@@ -7,6 +7,7 @@ Formato: [versión] — fecha — descripción
 
 ## [Backend] — 2026-12-22 — Motivos de eventos en el Excel
 
+- **Fix:** las promos largas que siguen corriendo durante un evento (ej. 01/12 al 31/12) ya no se toman como reglas del evento. Una regla que empezó más de 2 días antes del evento no cuenta para controlar sus fechas, conector ni levels; sus cuotas sí cuentan para el máximo. En "Especial reyes 2026" los "A corregir" bajan de 153 a 40
 - **Fix:** la columna "Motivos eventos" del Excel salía vacía cuando el export venía de una app 2.1.8 o anterior, que no manda los motivos. Ahora el servidor los recalcula para los sellers "A corregir" que llegan sin motivo. No hace falta actualizar la app
 
 ---

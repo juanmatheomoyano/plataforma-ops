@@ -165,6 +165,19 @@ def test_evento_regla_de_mes_entero_no_genera_falso_nivel():
     assert evaluate_evento_seller(solo_classic + [mes], evento(FIN_BF))[0] == "Ok"
 
 
+def test_evento_promo_larga_que_vence_cerca_no_es_error():
+    # Promo larga (desde el 01/10) que vence 2 días después del evento, como la de diciembre
+    promo = reglas_evento("2026-11-29T23:59:00", ini="2026-10-01T00:00:00")
+    assert evaluate_evento_seller(reglas_evento(FIN_BF) + promo, evento(FIN_BF))[0] == "Ok"
+    assert evaluate_evento_seller(promo, evento(FIN_BF))[0] == "No configurado"
+
+
+def test_evento_regla_que_arranca_cerca_sigue_siendo_error():
+    tarde = reglas_evento("2026-11-28T23:59:00", ini="2026-11-25T00:00:00")
+    estado, motivos, _ = evaluate_evento_seller(tarde, evento(FIN_BF))
+    assert estado == "A corregir" and "inicio incorrecto" in motivos[0]
+
+
 def test_evento_supera_maximo():
     estado, motivos, _ = evaluate_evento_seller(reglas_evento(FIN_BF), evento(FIN_BF, 12))
     assert estado == "A corregir" and "máximo" in motivos[0]

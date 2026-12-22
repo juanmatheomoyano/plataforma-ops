@@ -1574,7 +1574,9 @@ def evaluate_evento_seller(
         return "No configurado", [], len(activas)
 
     # Candidata al evento: ventana exacta, o bien ≥50% de las cuotas requeridas
-    # y al menos una fecha a ≤2 días. Deja afuera reglas de mes entero.
+    # y al menos una fecha a ≤2 días. Deja afuera reglas de mes entero y las que
+    # empezaron más de 2 días antes del evento: son promos generales que siguen
+    # corriendo (ej. 01/12 al 31/12), no la configuración del evento.
     half_expected = max(1, len(expected) // 2)
 
     def _is_candidate(r: dict) -> bool:
@@ -1582,6 +1584,8 @@ def evaluate_evento_seller(
         end = _normalize_to_ar(r.get("fecha_fin"))
         if begin == event_ini and end == event_fin:
             return True
+        if begin and event_ini and begin < event_ini - _MARGEN_EVENTO:
+            return False
         if len(_parse_cuotas_set_str(r.get("cuotas_disponibles")) & expected) < half_expected:
             return False
         ini_close = event_ini and begin and abs(begin - event_ini) <= _MARGEN_EVENTO
