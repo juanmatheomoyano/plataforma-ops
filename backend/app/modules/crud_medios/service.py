@@ -1442,7 +1442,7 @@ async def fetch_enriched_for_export(
                 "vendedor": seller.seller_name,
                 "cuenta":   seller.seller_id,
                 "error":    sd["error"],
-                "fecha":    datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                "fecha":    datetime.now(AR_TZ).strftime("%Y-%m-%d %H:%M:%S"),
             })
             continue
         all_rules = sd.get("rules", [])
@@ -1790,7 +1790,7 @@ async def _run_evento_core(
                 "vendedor": seller.seller_name,
                 "cuenta": seller.seller_id,
                 "error": sd["error"],
-                "fecha": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                "fecha": datetime.now(AR_TZ).strftime("%Y-%m-%d %H:%M:%S"),
             })
             sellers_error += 1
             continue

@@ -26,6 +26,7 @@ from .schemas import (
     SellerScopeOut,
 )
 from .service import (
+    AR_TZ,
     cargar_eventos_para_export,
     cleanup_old_operations,
     completar_motivos_eventos,
@@ -287,7 +288,7 @@ async def export_excel(
         evento_resultados=evento_resultados,
     )
 
-    filename = f"vtex_payments_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    filename = f"vtex_payments_{datetime.now(AR_TZ).strftime('%Y%m%d_%H%M%S')}.xlsx"
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -328,7 +329,7 @@ async def export_evento_excel(
         error_rows,
     )
 
-    filename = f"evento_{result.evento_nombre.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.xlsx"
+    filename = f"evento_{result.evento_nombre.replace(' ', '_')}_{datetime.now(AR_TZ).strftime('%Y%m%d')}.xlsx"
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

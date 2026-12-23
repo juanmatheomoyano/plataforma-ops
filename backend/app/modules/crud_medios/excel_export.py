@@ -12,7 +12,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from .schemas import SellerDashboard
-from .service import CUOTA_CONFIGS
+from .service import AR_TZ, CUOTA_CONFIGS, _normalize_to_ar
 
 # ── Estilos ───────────────────────────────────────────────────────────────────
 
@@ -92,6 +92,10 @@ PAGOS_COLS = [
     "canales_venta", "pais", "antifraude",
 ]
 
+# Fechas de vigencia: VTEX las manda en UTC, en el Excel van en hora argentina (GMT-3)
+FECHA_COLS = ("fecha_inicio", "fecha_fin")
+FORMATO_FECHA = "dd/mm/yyyy hh:mm:ss"
+
 ERRORES_COLS = ["vendedor", "cuenta", "error", "fecha"]
 
 
@@ -107,6 +111,18 @@ def _sc(ws, ref, value, bold=False, size=10, color="000000",
     cell.alignment = Alignment(horizontal=align, vertical="center")
     cell.border = _BORDE
     return cell
+
+
+def _fecha_ar_excel(valor: str | None) -> datetime | str:
+    """
+    Fecha VTEX → datetime en hora argentina, sin tzinfo porque Excel no lo soporta.
+    Si no se puede interpretar, devuelve el texto original para no perder el dato.
+    """
+    dt = _normalize_to_ar(valor)
+    if dt is None:
+        return valor or ""
+    # Sin fracciones: Excel redondea 23:59:59.999 a las 00:00 del día siguiente
+    return dt.replace(tzinfo=None, microsecond=0)
 
 
 def _write_header_row(ws, columns: list[str], header_fill):
@@ -135,10 +151,12 @@ def _write_data_rows(ws, columns: list[str], rows: list[dict],
             # Los números se escriben como número para poder sumarlos y filtrarlos en Excel
             if val is None:
                 val = ""
-            elif not isinstance(val, (int, float)) or isinstance(val, bool):
+            elif not isinstance(val, (int, float, datetime)) or isinstance(val, bool):
                 val = str(val)
             cell = ws.cell(row=r_idx, column=c_idx, value=val)
             cell.border = _BORDE
+            if isinstance(val, datetime):
+                cell.number_format = FORMATO_FECHA
             if col_name in vc:
                 cell.fill = VALIDATION_FILLS.get(val, PatternFill())
                 cell.font = VALIDATION_FONTS.get(val, C["celda"])
@@ -161,7 +179,9 @@ def _write_data_rows(ws, columns: list[str], rows: list[dict],
 def _write_pagos_sheet(wb, all_rows: list[dict]):
     ws = wb.create_sheet("PAGOS_CONSOLIDADO")
     _write_header_row(ws, PAGOS_COLS, C["azul"])
-    _write_data_rows(ws, PAGOS_COLS, all_rows)
+    # Se convierte sobre una copia: la validación usa las fechas originales con su zona horaria
+    rows = [{**r, **{c: _fecha_ar_excel(r.get(c)) for c in FECHA_COLS}} for r in all_rows]
+    _write_data_rows(ws, PAGOS_COLS, rows)
 
 
 def _write_dashboard_sheet(wb, dashboards: list[SellerDashboard],
@@ -249,7 +269,7 @@ def _write_resumen_sheet(wb, all_rows: list[dict], error_rows: list[dict],
     ws.row_dimensions[2].height = 26
 
     ws.merge_cells("B3:C3")
-    _sc(ws, "B3", f"Generado: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+    _sc(ws, "B3", f"Generado: {datetime.now(AR_TZ).strftime('%Y-%m-%d %H:%M:%S')}",
         size=9, color="888888", italic=True, align="left")
     ws.row_dimensions[3].height = 14
     ws.row_dimensions[4].height = 8
@@ -399,7 +419,7 @@ def _write_resumen_evento_sheet(wb, results_by_seller: list[dict],
         bold=True, size=14, color="1F4E79", align="left")
     ws.row_dimensions[2].height = 26
     ws.merge_cells("B3:C3")
-    _sc(ws, "B3", f"Generado: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+    _sc(ws, "B3", f"Generado: {datetime.now(AR_TZ).strftime('%Y-%m-%d %H:%M:%S')}",
         size=9, color="888888", italic=True, align="left")
     ws.row_dimensions[3].height = 14
     ws.row_dimensions[4].height = 8

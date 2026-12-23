@@ -5,6 +5,13 @@ Formato: [versión] — fecha — descripción
 
 ---
 
+## [Backend] — 2026-12-23 — Fechas del Excel en hora argentina
+
+- **Fix:** `fecha_inicio` y `fecha_fin` de `PAGOS_CONSOLIDADO` salían en UTC, como las manda VTEX. Ahora van siempre en hora argentina (GMT-3) y como fecha real de Excel (`dd/mm/aaaa hh:mm:ss`), para poder ordenarlas y filtrarlas
+- **Fix:** también van en hora argentina la `fecha` de la hoja `ERRORES`, el "Generado" de `RESUMEN` y la fecha del nombre del archivo
+
+---
+
 ## [Backend] — 2026-12-22 — Motivos de eventos en el Excel
 
 - **Fix:** un seller que durante el evento ofrece más cuotas que el máximo queda "A corregir" aunque no tenga armado el evento (antes figuraba "No configurado")
